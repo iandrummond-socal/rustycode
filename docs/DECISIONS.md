@@ -1,0 +1,69 @@
+# Decisions
+
+One line per decision, with its why.
+
+- D1: Pinned to OpenCode v2.4.3 because it matches the installed CLI and OpenCode.app.
+- D2: The transport is swapped at `ipc-client.ts` instead of rewriting the renderer, so upstream renderer code runs unchanged.
+- D3: The app uses the shared background service (`serve --service`, `service.json`) instead of the old Tauri per-app sidecar, so this app and OpenCode.app share sessions without fighting over the port.
+- D4: macOS verification uses a self-test harness plus screenshots, because Tauri WebDriver does not support macOS.
+- D0a (process, 2 Dec 2026): Checkpoint 0 was built by the orchestrator directly rather than by spawned builders, to save the user's limited usage allowance; it is installs plus four small files.
+- D0b (toolchain, 2 Dec 2026): Homebrew's rustup can no longer self-install (`rustup-init` is absent and the binary refuses its flags), so the stable toolchain is installed with Homebrew's `rustup toolchain install`, and `~/.cargo/bin/{cargo,rustc,rustup,...}` are symlinks to Homebrew's proxies so every `$HOME/.cargo/bin/cargo` path in the plan still works.
+- D5: `app.security.csp` is null because upstream OpenCode has no CSP.
+- D6: icons are upstream MIT assets, kept for a personal build; a public release should use its own icon.
+
+D7: Path A (the plan's D5), pass the service password to the window.
+The checkpoint 3 spike ran inside a real WKWebView at origin `tauri://localhost`, and all three tests passed.
+A: `GET /api/info` with a Basic `Authorization` header got 200 and version 2.4.3, so CORS accepts the header from that origin.
+B: the `/api/event` stream stayed open for 180 s with 16 chunks and no drop, so the old idle-drop bug (W6) did not show up in this test.
+C: session, terminal, connect-token and WebSocket worked, and `echo spike` came back; the test terminal and session were deleted afterwards.
+Evidence: `docs/spike-result.json`. No window screenshot was taken for this checkpoint.
+
+D8: the password reaches (the plan's D6) the page.
+Electron never gives the renderer the password, but WKWebView has no request-header hook, so patch 0001 passes it through.
+It only opens the local service on 127.0.0.1, which any process of this user can already read from `service.json`.
+
+D9: three small differences from the plan, found while building checkpoint 4.
+The clipboard image `buffer` is decoded to an `ArrayBuffer`, because upstream's `ClipboardImage` type says so (the plan said `Uint8Array`).
+Workspace packages are linked inside `packages/tauri-web/node_modules`, not at the vendor root, so the install check looks there.
+`bun --cwd <dir> run <script>` only prints help and still exits 0, so scripts here use `bun run --cwd <dir> <script>`, or `bun --cwd <dir> typecheck` for the upstream typecheck shorthand.
+The tsconfig maps `@/*` to the app's `src/*`, because the shared types reach into the app.
+- D10: `tauri.conf.json` `frontendDist` moved from the CP2 `../spike` placeholder to `../dist/renderer`; until then the app loaded the spike page, which the first-light run caught.
+- D11: the init script forwards page errors, resource load failures and `console.warn/error` to the Rust log through `AppRecordFatalRendererError`, so a blank or broken window is diagnosable without Web Inspector.
+- D12: M1 plugin RPCs, deep links, toasts and the Windows taskbar tags are answered by the `STUBBED` table in `rpc.rs`; `handlers/plugins.rs` holds only the tests that pin those shapes.
+D13: the compatibility run drives the app as a real bundle, `RustyCode.app` (`bash scripts/tauri.sh build --debug --bundles app`, then `open` it), because the bare debug binary has no app identity and the computer-use tools can only target an app by bundle id.
+Window screenshots also work from the shell with `screencapture -x -o -l <window id>`; the earlier "could not create image" failure came from a leftover process whose window was not drawn, not from a missing permission.
+Cold start of a fresh launch shows the OpenCode logo for roughly 20 seconds before the home screen; record this under C1 and compare with OpenCode.app in CP10.
+
+## D14 — Native menu labels are English for now (2 Dec 2026)
+
+`menu.rs` builds the menu bar from upstream's tree with English labels.
+Upstream sends a translated bundle through `AppSetNativeTranslations`; this shell does not apply it yet.
+Menu clicks cannot be told from shortcuts, so every `cmd:` item sends `accelerator: true`.
+New Window is shown but disabled (one window in this version); Install CLI is left out until Milestone 3.
+Checked live: all seven menus, Settings (Cmd+,), New Session (Cmd+N), Zoom In and Actual Size (Cmd+= and Cmd+0).
+
+## D15 — Pinned to upstream v2.4.4, and any 2.4.x service is accepted (2 Dec 2026)
+
+OpenCode.app auto-updated to 2.4.4 and restarted the shared service, locking out a build pinned to 2.4.3.
+Re-pinned to v2.4.4 (`5b84793`): deep links became `AppTakeDeepLinks` plus a `DeepLinkReceived` event, and a pop-out settings window added `WindowOpenSettings` and `WindowNavigate`.
+The first answers an empty list; the settings call answers false, so settings stay in the one window.
+`service::compatible` now accepts the same major.minor (2.4.3 and 2.4.4 both work); a different minor or major still shows the recovery dialog.
+Re-pin on purpose for each new minor release: run `scripts/fetch-upstream.sh`, `bun inventory/inventory.ts --check`, the Rust tests and `scripts/selftest.sh`.
+Notifications: `preload.js` always replaces `Notification` (WKWebView's own never shows a banner here); the banner request is accepted by the shell, but a visible banner is not yet confirmed from the `.app` (macOS may ask for permission).
+
+## D16 — Window details, file drops and quit behaviour (2 Dec 2026)
+
+**Traffic lights.** Tauri 2.13 has no call to move them after the window exists. The position upstream sends is saved (`trafficLightX`, `trafficLightY`) and used when the window is created on the next launch.
+**Pinch zoom.** `WindowSetPinchZoomEnabled` sets WKWebView's `allowsMagnification` (default off) and sends `WindowPinchZoomChanged`. The saved choice is applied at launch.
+**Background colour.** `AppSetBackgroundColor` also sets the window colour, so a resize shows no white flash.
+**File drops (W8).** `getPathForFile` returns an empty path here. Upstream (`attachments.ts`) then does the following: images and other media still travel inline; any other file is staged by uploading its bytes to the service instead of being referenced by its path. So drops work, and the only cost is a copy of a large non-media file. Not changed: a native drag-drop handler would need path matching by name and size, and is worth doing only if large drops feel slow. The real Finder drop (C12) is still for the user to try.
+**Closing the last window.** Like upstream on macOS, the app stays in the Dock: the red button hides the window (so bringing it back is instant, with no 20 s cold start) and a Dock click shows it again. Cmd+Q quits.
+**Quitting.** The service keeps running by default, because OpenCode.app shares it. If the user turns "keep running" off, quitting stops the service for both apps; upstream's own settings screen carries the wording for that.
+
+D17: the app is RustyCode (2 Dec 2026). Bundle `RustyCode.app`, identifier `dev.iandrummond.rustycode`, Cargo package `rustycode` (the library keeps its name `opencode_tauri_lib`). Everything the user reads says RustyCode; OpenCode is credited in About ("Built on OpenCode (MIT license)") and its own products (Go, Zen, Free, Console) and account screens keep their names. Nothing under `vendor/` is edited: the logo and the new-session wordmark are swapped for our own components, and interface text is rewritten while building (`overlay/packages/tauri-web/vite.config.ts`: `redirectBrand`, `rebrand`). The icon is drawn by `scripts/make-icon.swift` (source `branding/icon-1024.png`). On first launch `migrate.rs` copies settings, drafts and window position from the old `dev.iandrummond.opencode-tauri` folder, never overwriting or deleting; macOS asks again for notification permission because the identity changed. Known gap: inflected forms in some languages ("OpenCodes") are not rewritten.
+
+D18: startup waits for nothing from plugins this shell lacks. `PluginList` reports the SSH plugin as off with an error, so the page's startup gate (which waits for every plugin server source) settles at once instead of sitting out its 20 s timer.
+
+D19: a release app ships no source maps and no self-test page (`RUSTYCODE_SELFTEST=1` builds them, `scripts/selftest.sh` only). Release builds go through `scripts/build-release.sh` because `tauri build` does not build the page. App size 60 MB to 46 MB. `selftest.sh` now runs the `rustycode` binary (it had kept launching the pre-rename `opencode-tauri`, so passes between the rename and this fix ran a stale build; the live checks in the real window were unaffected). Office-file viewers removed on the user's call (60 to 46 to 30 MB in total). Kept on purpose: the code-highlighting grammars, because they are a feature; `window.electron` in the preload, because upstream's page reads it.
+
+D20: release builds bundle the pinned OpenCode CLI as a Tauri sidecar (`scripts/fetch-cli.sh`, `src-tauri/tauri.bundle.conf.json`, used only by `scripts/build-release.sh`). It wins over every CLI on PATH, so the app no longer needs Homebrew's copy; a CLI the user chose in the recovery dialog (`cliPath`) still wins over it. The bundled CLI's version is taken as the pin without starting it (the fetch script verifies it), which saves a spawn of the 231 MB binary. It still shares the service (`service.json`) with OpenCode.app: whichever app starts first runs it.

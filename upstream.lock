@@ -1,0 +1,5 @@
+UPSTREAM_URL=https://github.com/anomalyco/opencode.git
+UPSTREAM_TAG=v2.4.4
+UPSTREAM_SHA=5b84793faccfc258d866080ae3d9bdc3586c6ae9
+OLD_TAURI_SHA=6f7d63e9ceaacc5debbfcba18bf8391a90e59e8f
+EXPECTED_CLI_VERSION=2.4.4

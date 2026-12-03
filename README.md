@@ -1,0 +1,56 @@
+# RustyCode
+
+OpenCode's desktop app, rebuilt as a small native Mac app.
+
+RustyCode shows OpenCode's own interface in the Mac's built-in web view, inside a Rust shell made with [Tauri](https://tauri.app), instead of shipping a copy of Chrome. It opens in about half a second and the app is **30 MB**, or **251 MB** with the OpenCode command-line tool bundled (OpenCode's own Mac app is 755 MB). It shares the same background service as OpenCode, so sessions, projects and settings carry over.
+
+> **Status: early, used daily by its author.** Apple Silicon Macs on macOS 14 or later only. No Linux or Windows version is planned for now. This is an independent project, **not affiliated with or endorsed by OpenCode**.
+
+## What you get
+
+- OpenCode's interface as it is, with the name, logo and icon changed to RustyCode.
+- A native menu bar, a window that remembers its size and place, notifications, drag-and-drop of files from Finder, and links that open in your browser.
+- Closing the window hides it (the Dock icon reopens it), and the background service keeps running unless you turn that off.
+- Release builds carry OpenCode's command-line tool inside the app, so nothing else needs installing.
+
+## What is different from OpenCode's own app
+
+- **SSH servers are not available.** The built-in SSH plugin needs OpenCode's Electron-side plugin manager.
+- **No built-in Word, Excel or PowerPoint previews** (they were about 35 MB of engines).
+- **No automatic updates.** Download a new release to update.
+- **Menus are in English.** The interface keeps all 63 of OpenCode's languages.
+- **Pinch to zoom is off by default and has not been tested on a trackpad.**
+
+## Install
+
+1. Download `RustyCode-<version>-macos-arm64.zip` from the releases page and unzip it.
+2. Drag `RustyCode.app` into your Applications folder.
+3. **The first time you open it, macOS will refuse**, because the app is not signed with an Apple Developer ID. To allow it, once:
+   - try to open the app, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**; or
+   - in Terminal: `xattr -dr com.apple.quarantine /Applications/RustyCode.app`
+
+If you would rather not trust a download, build it yourself (below); an app built on your own Mac opens without any warning.
+
+## Build it yourself
+
+You need an Apple Silicon Mac, [Rust](https://rustup.rs), [Bun](https://bun.sh), git, and the Xcode command-line tools.
+
+```bash
+cargo install tauri-cli --version "^2" --locked
+bash scripts/fetch-upstream.sh   # downloads OpenCode at the pinned version (see upstream.lock) and prepares the page
+bash scripts/build-release.sh    # builds the page, fetches the matching CLI, and builds RustyCode.app
+```
+
+The app appears in `src-tauri/target/release/bundle/macos/`. To check it: `bash scripts/selftest.sh` runs the app in a test mode and prints a pass or fail for each of its checks.
+
+## How it works
+
+- **The page is OpenCode's own.** `scripts/fetch-upstream.sh` downloads OpenCode at the version in `upstream.lock` into `vendor/` (not stored in this repository) and applies one small patch.
+- **A transport swap.** OpenCode's page talks to its Electron host through a message channel. `overlay/packages/tauri-web/` replaces that channel with Tauri's, so the page itself needs no changes.
+- **Branding at build time.** The logo, wordmark and interface text are swapped while building (see `overlay/packages/tauri-web/vite.config.ts`), so nothing under `vendor/` is edited.
+- **The shell** (`src-tauri/src/`) answers the page's native requests: windows, menus, files, notifications, and finding or starting the shared OpenCode service.
+- `docs/BRIDGE_INVENTORY.md` lists every native call the page can make and how each is handled; `docs/DECISIONS.md` records why things are the way they are; `docs/MEASUREMENTS.md` has the numbers behind the claims above.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). RustyCode builds on [OpenCode](https://opencode.ai) (MIT) and Tauri; see [NOTICE.md](NOTICE.md).

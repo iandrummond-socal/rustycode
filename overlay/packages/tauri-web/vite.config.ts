@@ -1,0 +1,133 @@
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+import { readFileSync } from "node:fs"
+import { defineConfig, type Plugin } from "vite"
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const workspaceRoot = path.resolve(here, "../../../..")
+
+// upstream.lock is shell-sourceable; read EXPECTED_CLI_VERSION from it.
+const version = /^EXPECTED_CLI_VERSION=(.+)$/m.exec(readFileSync(path.join(workspaceRoot, "upstream.lock"), "utf8"))?.[1]?.trim()
+if (!version) throw new Error("EXPECTED_CLI_VERSION missing from upstream.lock")
+
+const appPlugin = (await import("@opencode/app/vite")).default
+
+// Copied from upstream electron.vite.config.ts: every module the entry reaches statically lands in one chunk.
+const initialGraph = new Set<string>()
+
+const initialChunk: Plugin = {
+  name: "opencode-tauri:initial-chunk",
+  renderStart() {
+    const entries = [...this.getModuleIds()].filter((id) => this.getModuleInfo(id)?.isEntry && !id.endsWith("/src/selftest.ts"))
+    initialGraph.clear()
+    entries.forEach((id) => initialGraph.add(id))
+
+    for (const id of initialGraph) this.getModuleInfo(id)?.importedIds.forEach((imported) => initialGraph.add(imported))
+  },
+}
+
+// Swap upstream's MessagePort client for the Tauri one, without touching any renderer file.
+const redirectIpcClient = (): Plugin => ({
+  name: "opencode-tauri:redirect-ipc-client",
+  enforce: "pre",
+  async resolveId(source, importer, options) {
+    const resolved = await this.resolve(source, importer, { ...options, skipSelf: true })
+    if (resolved && resolved.id.endsWith("/packages/desktop/src/renderer/ipc-client.ts"))
+      return path.join(here, "src/ipc-client-tauri.ts")
+    return null
+  },
+})
+
+// RustyCode branding, applied while building, so nothing under vendor/ is edited.
+// 1. The logo and the new-session wordmark are replaced by our own components.
+const brandModules: Record<string, string> = {
+  "/packages/ui/src/components/logo.tsx": path.join(here, "src/brand/logo.tsx"),
+  "/packages/app/src/new-session/wordmark.tsx": path.join(here, "src/brand/wordmark.tsx"),
+  "/packages/gui-plugins/src/microsoft-office/renderer.tsx": path.join(here, "src/brand/no-office.ts"),
+}
+const redirectBrand = (): Plugin => ({
+  name: "opencode-tauri:redirect-brand",
+  enforce: "pre",
+  async resolveId(source, importer, options) {
+    if (importer && importer.startsWith(path.join(here, "src/brand/"))) return null
+    const resolved = await this.resolve(source, importer, { ...options, skipSelf: true })
+    if (!resolved) return null
+    const hit = Object.keys(brandModules).find((suffix) => resolved.id.endsWith(suffix))
+    return hit ? brandModules[hit] : null
+  },
+})
+
+// 2. Words the user reads say RustyCode. What stays OpenCode: its paid and account products (Go, Zen, Free, Console,
+// Black, Enterprise), the sign-in and usage screens that talk to that account, and anything lowercase (the command,
+// URLs, paths).
+const TEXT_FILES = [
+  "/i18n/",
+  "/packages/nav-menus/src/index.ts",
+  "/packages/ui/src/components/favicon.tsx",
+  "/packages/ui/src/theme/context.tsx",
+  "/packages/ui/src/context/highlight-theme.tsx",
+  "/packages/app/src/servers/connect/screen.tsx",
+  "/packages/app/src/shell/shell.tsx",
+  "/packages/app/src/session/route.tsx",
+  "/packages/app/src/app.tsx",
+  "/packages/app/src/shell/titlebar/windows-menu.tsx",
+]
+const ACCOUNT_KEYS = /"(?:provider\.connect\.(?:opencode|console)|usage\.|settings\.extensions\.console)/
+const rebrandText = (code: string) => {
+  let carry = false
+  return code
+    .split("\n")
+    .map((line) => {
+      const keep = carry || ACCOUNT_KEYS.test(line)
+      // A key whose value sits on the next line carries its protection down to that line.
+      carry = !carry && keep && /:\s*$/.test(line)
+      return keep ? line : line.replace(/\bOpenCode\b(?! (?:Go|Zen|Free|Console|Black|Enterprise)\b)/g, "RustyCode")
+    })
+    .join("\n")
+}
+const rebrand = (): Plugin => ({
+  name: "opencode-tauri:rebrand-text",
+  enforce: "pre",
+  transform(code, id) {
+    const file = id.split("?")[0]
+    if (file.includes("/node_modules/") || !TEXT_FILES.some((f) => file.includes(f))) return null
+    const out = rebrandText(code)
+    return out === code ? null : { code: out, map: null }
+  },
+  transformIndexHtml: (html) => rebrandText(html),
+})
+
+// The self-test page and source maps are for scripts/selftest.sh only (RUSTYCODE_SELFTEST=1); a release app ships neither.
+const selftest = process.env.RUSTYCODE_SELFTEST === "1"
+
+export default defineConfig({
+  root: path.resolve(here, "../desktop/src/renderer"),
+  publicDir: path.resolve(here, "../app/public"),
+  envDir: path.resolve(here, "env"),
+  plugins: [appPlugin, redirectIpcClient(), redirectBrand(), rebrand(), initialChunk],
+  define: {
+    "import.meta.env.OPENCODE_VERSION": JSON.stringify(version),
+    "import.meta.env.VITE_OPENCODE_CHANNEL": JSON.stringify("dev"),
+    "import.meta.env.OPENCODE_TEST_ONBOARDING": JSON.stringify(false),
+  },
+  server: { port: 1420, strictPort: true },
+  build: {
+    outDir: path.join(workspaceRoot, "dist/renderer"),
+    emptyOutDir: true,
+    sourcemap: selftest,
+    target: "safari17",
+    rolldownOptions: {
+      input: {
+        main: path.resolve(here, "../desktop/src/renderer/index.html"),
+        ...(selftest ? { selftest: path.join(here, "src/selftest.ts") } : {}),
+      },
+      output: {
+        // The self-test loads from a fixed path (/selftest.js); every other entry keeps its hashed name.
+        entryFileNames: (chunk: { name: string }) => (chunk.name === "selftest" ? "selftest.js" : "assets/[name]-[hash].js"),
+        codeSplitting: {
+          groups: [{ name: (id: string) => (initialGraph.has(id) ? "app" : null), priority: 10 }],
+        },
+      },
+    },
+  },
+})

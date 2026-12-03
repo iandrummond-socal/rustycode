@@ -1,0 +1,548 @@
+{
+  "AppAwaitInitialization": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "AppReconnectService": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "AppIsFirstLaunchOnboardingPending": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "AppFinishFirstLaunchOnboarding": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "AppRelaunch": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "StorageItems": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "StorageUpdate": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "StorageClear": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "DraftsGet": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "DraftsSet": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "DraftsDelete": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "DraftsPutBlob": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "DraftsGetBlob": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "FilesOpenDirectoryPicker": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "FilesOpenFilePicker": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "FilesReadPickedFile": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "FilesReleasePickedFiles": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "FilesOpenExternal": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "FilesOpenBrowser": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "FilesWriteClipboardText": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "FilesReadClipboardImage": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "WindowThemeReady": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "WindowShow": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "WindowSetFocus": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "WindowGetFocused": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "WindowGetFullscreen": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "MenuRunAction": {
+    "kind": "rpc",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "AppCheckAppExists": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "AppResolveAppPath": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "AppSetBackgroundColor": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "AppExportDebugLogs": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "AppGetSpellcheckEnabled": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "AppSetSpellcheckEnabled": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "AppGetSmoothScrollingEnabled": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "AppSetSmoothScrollingEnabled": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "AppGetKeepServiceRunning": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "AppSetKeepServiceRunning": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "AppSetNativeTranslations": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "AppRecordFatalRendererError": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "AppSetForceFocus": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "FilesSaveFile": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "FilesOpenPath": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "FilesRevealPath": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "WindowGetZoomFactor": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "WindowSetZoomFactor": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "WindowGetZoomLevel": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "WindowSetZoomLevel": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "WindowGetPinchZoomEnabled": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "WindowSetPinchZoomEnabled": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "WindowSetTitlebar": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "WindowSetTrafficLightsPosition": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "WindowRequestAttention": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "WindowShowToast": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "WindowDismissToast": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "FilesStartDrag": {
+    "kind": "rpc",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: false (Windows-only upstream)"
+  },
+  "WindowSetTaskbarBadge": {
+    "kind": "rpc",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: null (Windows taskbar)"
+  },
+  "WindowSetTaskbarProgress": {
+    "kind": "rpc",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: null (Windows taskbar)"
+  },
+  "WindowRequestMicrophone": {
+    "kind": "rpc",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: false (voice out of scope)"
+  },
+  "WindowSetVoiceCallActive": {
+    "kind": "rpc",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: null (voice out of scope)"
+  },
+  "PluginGuis": {
+    "kind": "rpc",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: {\"plugins\":[],\"reserved\":[]}"
+  },
+  "PluginList": {
+    "kind": "rpc",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: []"
+  },
+  "PluginMenubarItems": {
+    "kind": "rpc",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: []"
+  },
+  "PluginSubscribe": {
+    "kind": "rpc",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: {\"available\":false}"
+  },
+  "PluginConfigure": {
+    "kind": "rpc",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: null"
+  },
+  "PluginEmbed": {
+    "kind": "rpc",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: null"
+  },
+  "PluginMenubarItem": {
+    "kind": "rpc",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: null"
+  },
+  "PluginCall": {
+    "kind": "rpc",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: error unavailable"
+  },
+  "PluginCapture": {
+    "kind": "rpc",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: error unavailable (bytes reply avoided)"
+  },
+  "PluginEnable": {
+    "kind": "rpc",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: error unavailable"
+  },
+  "PluginDisable": {
+    "kind": "rpc",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: error unavailable"
+  },
+  "PluginReload": {
+    "kind": "rpc",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: error unavailable"
+  },
+  "DesktopEvents": {
+    "kind": "stream",
+    "tier": "M1",
+    "status": "implemented by the desktop-event channel",
+    "notes": "the Tauri event desktop-event carries every event"
+  },
+  "SidecarChanged": {
+    "kind": "event",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "StorageChanged": {
+    "kind": "event",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "MenuCommandTriggered": {
+    "kind": "event",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "WindowFocusChanged": {
+    "kind": "event",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "WindowFullscreenChanged": {
+    "kind": "event",
+    "tier": "M1",
+    "status": "todo",
+    "notes": ""
+  },
+  "SystemResumed": {
+    "kind": "event",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "WindowZoomChanged": {
+    "kind": "event",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "WindowPinchZoomChanged": {
+    "kind": "event",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "ToastActivated": {
+    "kind": "event",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "PluginState": {
+    "kind": "event",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: never emitted (plugin host out of scope)"
+  },
+  "PluginEvent": {
+    "kind": "event",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: never emitted (plugin host out of scope)"
+  },
+  "PluginAvailable": {
+    "kind": "event",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: never emitted (plugin host out of scope)"
+  },
+  "PluginsChanged": {
+    "kind": "event",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: never emitted (plugin host out of scope)"
+  },
+  "PluginGuisChanged": {
+    "kind": "event",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: never emitted (plugin host out of scope)"
+  },
+  "PluginMenubarItemsChanged": {
+    "kind": "event",
+    "tier": "stub",
+    "status": "todo",
+    "notes": "stub: never emitted (plugin host out of scope)"
+  },
+  "AppTakeDeepLinks": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": "answered with an empty list: no opencode:// links yet"
+  },
+  "WindowOpenSettings": {
+    "kind": "rpc",
+    "tier": "M2",
+    "status": "todo",
+    "notes": "answered false: settings stay in the one window"
+  },
+  "DeepLinkReceived": {
+    "kind": "event",
+    "tier": "M2",
+    "status": "todo",
+    "notes": ""
+  },
+  "WindowNavigate": {
+    "kind": "event",
+    "tier": "M2",
+    "status": "todo",
+    "notes": "only sent to a separate settings window; there is none"
+  }
+}

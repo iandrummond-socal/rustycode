@@ -1,0 +1,22 @@
+{
+  "name": "@opencode/tauri-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite --port 1420 --strictPort",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@opencode/app": "workspace:*",
+    "@opencode/desktop": "workspace:*",
+    "@tauri-apps/api": "2.13.0",
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:",
+    "effect": "catalog:",
+    "solid-js": "catalog:",
+    "typescript": "catalog:",
+    "vite": "8.2.4"
+  }
+}

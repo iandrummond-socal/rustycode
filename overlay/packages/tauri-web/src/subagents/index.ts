@@ -28,7 +28,7 @@ const css = `
 [data-subagent]{display:flex;align-items:center;gap:6px;margin:0 8px 0 30px;padding:3px 8px;border-radius:6px;font-size:12px;line-height:16px;
  color:var(--text-weak,#999);cursor:pointer;white-space:nowrap;overflow:hidden}
 [data-subagent]:hover{background:var(--surface-base-hover,rgba(255,255,255,.08));color:var(--text-base,inherit)}
-[data-subagent] i{flex:none;width:6px;height:6px;border-radius:50%;background:#d9561f;animation:rc-sub-pulse 1.2s ease-in-out infinite}
+[data-subagent] i{flex:none;width:6px;height:6px;border-radius:50%;background:#3b82f6;animation:rc-sub-pulse 1.2s ease-in-out infinite}
 [data-subagent] span{overflow:hidden;text-overflow:ellipsis}
 @keyframes rc-sub-pulse{50%{opacity:.3}}
 `

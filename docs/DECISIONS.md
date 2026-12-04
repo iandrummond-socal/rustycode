@@ -117,3 +117,9 @@ D20: release builds bundle the pinned OpenCode CLI as a Tauri sidecar (`scripts/
 - **How (web, `src/usage/index.ts`):** DOM-based like the sub-agent rows; the `contextCollapse` patch in `vite.config.ts` inserts `renderUsage()` before the stats grid and imports the module. Refreshes every 3 minutes while the pane is open, and results are shared across panes.
 - **Limits to know:** needs `codex` installed (searched in Homebrew, `~/.local/bin`, bun, npm and PATH) and an OpenCode sign-in. The Go endpoint is documented but not guaranteed stable. If the OpenCode token expires the card says to use OpenCode once to refresh it; RustyCode does not refresh OAuth tokens itself. A Codex limit mismatch between the usage panel and enforcement has been reported by others (OpenAI community), so treat the numbers as indicative.
 - **Verification:** both commands run live on this Mac (OpenAI Session/Week on a Plus plan; Go Session/Week/Month), the block was seen on screen in the lite build and its fold arrow folded it. Not tested: the 90% colour, the error states, the auto-refresh, and the full build on screen.
+
+## D28: "Updated <time>" on the subscription usage block (4 Dec 2026, requested by the user)
+
+- **What:** the usage block's header shows `Updated h:mm AM/PM` beside the fold arrow: the time of the last successful fetch, in the member's own clock format. Empty until the first fetch lands.
+- **How:** `draw()` in `overlay/packages/tauri-web/src/usage/index.ts` renders the stamp from `lastFetch`; the existing 3-minute refresh redraws it. No Rust change.
+- **Verification:** seen on screen in the 0.1.9 lite build ("Updated 11:55 AM"); the fold arrow still folded the block. Not seen: the stamp ticking forward on a later refresh, and the full build on screen.

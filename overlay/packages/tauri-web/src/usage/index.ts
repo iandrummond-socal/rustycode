@@ -126,7 +126,11 @@ export function renderUsage(): HTMLElement {
     path.setAttribute("d", "M7 4l6 6-6 6")
     chevron.append(path)
     const label = el("span", undefined, "Subscription usage")
-    head.append(label, chevron)
+    const right = el("span")
+    right.style.cssText = "display:flex;align-items:center;gap:8px"
+    const stamp = lastFetch ? `Updated ${new Date(lastFetch).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""
+    right.append(el("span", undefined, stamp), chevron)
+    head.append(label, right)
     head.onclick = () => {
       open = !open
       try { globalThis.localStorage?.setItem(FOLD_KEY, open ? "1" : "0") } catch {}

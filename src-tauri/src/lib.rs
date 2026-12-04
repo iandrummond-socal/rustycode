@@ -9,6 +9,7 @@ pub mod service;
 pub mod settings;
 pub mod state;
 pub mod storage;
+pub mod usage;
 pub mod window;
 
 /// The version of the OpenCode CLI and service this build expects (from upstream.lock, see build.rs).
@@ -124,12 +125,14 @@ pub fn run() {
     let builder = builder.invoke_handler(tauri::generate_handler![
         rpc::desktop_rpc,
         rpc::desktop_rpc_bytes,
+        usage::usage_openai,
+        usage::usage_go,
         spike::spike_connection,
         spike::spike_scratch_dir,
         spike::spike_report
     ]);
     #[cfg(not(debug_assertions))]
-    let builder = builder.invoke_handler(tauri::generate_handler![rpc::desktop_rpc, rpc::desktop_rpc_bytes]);
+    let builder = builder.invoke_handler(tauri::generate_handler![rpc::desktop_rpc, rpc::desktop_rpc_bytes, usage::usage_openai, usage::usage_go]);
 
     builder
         .on_menu_event(|app, event| menu::handle(app, event.id().as_ref()))

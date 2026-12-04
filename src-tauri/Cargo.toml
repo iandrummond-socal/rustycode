@@ -1,6 +1,6 @@
 [package]
 name = "rustycode"
-version = "0.1.7"
+version = "0.1.8"
 description = "RustyCode: OpenCode Desktop on Tauri, a small native Mac shell"
 license = "MIT"
 edition = "2021"
@@ -17,7 +17,7 @@ tauri = { version = "=2.13.0", features = [] }
 tauri-plugin-log = "=2.10.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tokio = { version = "1", features = ["process", "time", "macros", "rt-multi-thread"] }
+tokio = { version = "1", features = ["process", "time", "macros", "rt-multi-thread", "io-util"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 dirs = "6"
 thiserror = "2"

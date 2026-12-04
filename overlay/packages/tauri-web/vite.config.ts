@@ -148,6 +148,10 @@ const CONTEXT_PATCHES: [string, string][] = [
               <span class="text-text-weaker">({messages().length})</span>
             </button>`,
   ],
+  [
+    '<div class="grid grid-cols-1 @[32rem]:grid-cols-2 gap-4">',
+    '{renderUsage()}\n        <div class="grid grid-cols-1 @[32rem]:grid-cols-2 gap-4">',
+  ],
   ["<Accordion multiple>", "<Show when={rawOpen()}><Accordion multiple>"],
   ["</Accordion>", "</Accordion></Show>"],
 ]
@@ -168,7 +172,8 @@ const toggleRaw = () => {
   try { globalThis.localStorage?.setItem("rustycode.rawMessages", next ? "1" : "0") } catch {}
 }
 `
-    return { code: state + out, map: null }
+    const usage = JSON.stringify(path.join(here, "src/usage/index.ts"))
+    return { code: `import { renderUsage } from ${usage}\n` + state + out, map: null }
   },
 })
 

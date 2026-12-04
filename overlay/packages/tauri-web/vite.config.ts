@@ -208,7 +208,8 @@ const sidebarWorking = (): Plugin => ({
       out = out.replace(from, () => to)
     }
     const mod = JSON.stringify(path.join(here, "src/subagents/index.ts"))
-    return { code: `import { renderSubAgents } from ${mod}\n${out}`, map: null }
+    const status = JSON.stringify(path.join(here, "src/status/index.ts"))
+    return { code: `import { renderSubAgents } from ${mod}\nimport ${status}\n${out}`, map: null }
   },
 })
 

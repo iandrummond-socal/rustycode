@@ -76,3 +76,9 @@ D20: release builds bundle the pinned OpenCode CLI as a Tauri sidecar (`scripts/
 - **Archive:** each card registers its own Archive action and the bar calls those, so a failure shows OpenCode's usual error for that one session and the others still archive. Delete is deliberately not offered in bulk.
 - **Proven live** with real Cmd and Shift clicks: select, highlight, deselect, Escape, range, the bar's Archive, and the right-click Archive on a selected card; the test sessions were unarchived afterwards.
 
+
+## D22: the Context tab's "Raw messages" list starts folded (3 Dec 2026, requested by the user)
+
+- **Why:** the list of raw message rows ran for the whole height of the right-hand pane and is rarely needed.
+- **How:** a second build-time patch (`contextCollapse` in `overlay/packages/tauri-web/vite.config.ts`) edits `packages/gui-plugins/src/context/tab.tsx`: the heading becomes a button with an arrow and the message count, and the list only renders while open. Same fail-loudly rule as D21 (each anchor must match exactly once). The choice is kept in `localStorage` (`rustycode.rawMessages`), folded by default. Export session is unchanged.
+- **Proven live** in a lite build: folded on open, click opens, click folds.

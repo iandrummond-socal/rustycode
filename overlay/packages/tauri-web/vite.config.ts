@@ -131,6 +131,47 @@ const multiselect = (): Plugin => ({
   },
 })
 
+// 4. The Context tab's "Raw messages" list is long and rarely useful, so it starts folded behind a clickable heading
+// (arrow plus count). The choice is remembered. Same rule as above: each anchor must match exactly once.
+const CONTEXT_FILE = "/packages/gui-plugins/src/context/tab.tsx"
+const CONTEXT_PATCHES: [string, string][] = [
+  [
+    '<div class="text-12-regular text-text-weak">{ctx.t("rawMessages.title")}</div>',
+    `<button
+              type="button"
+              class="flex items-center gap-1.5 text-12-regular text-text-weak hover:text-text-base cursor-pointer"
+              aria-expanded={rawOpen()}
+              onClick={toggleRaw}
+            >
+              <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style={{ transform: rawOpen() ? "rotate(90deg)" : "none", transition: "transform .12s" }}><path d="M7 4l6 6-6 6" /></svg>
+              <span>{ctx.t("rawMessages.title")}</span>
+              <span class="text-text-weaker">({messages().length})</span>
+            </button>`,
+  ],
+  ["<Accordion multiple>", "<Show when={rawOpen()}><Accordion multiple>"],
+  ["</Accordion>", "</Accordion></Show>"],
+]
+const contextCollapse = (): Plugin => ({
+  name: "opencode-tauri:context-collapse",
+  enforce: "pre",
+  transform(code, id) {
+    if (!id.split("?")[0].endsWith(CONTEXT_FILE)) return null
+    let out = code
+    for (const [from, to] of CONTEXT_PATCHES) {
+      if (out.split(from).length !== 2) throw new Error(`contextCollapse: expected one match in ${CONTEXT_FILE} for: ${from.slice(0, 60)}...`)
+      out = out.replace(from, () => to)
+    }
+    const state = `const [rawOpen, setRawOpen] = createSignal(globalThis.localStorage?.getItem("rustycode.rawMessages") === "1")
+const toggleRaw = () => {
+  const next = !rawOpen()
+  setRawOpen(next)
+  try { globalThis.localStorage?.setItem("rustycode.rawMessages", next ? "1" : "0") } catch {}
+}
+`
+    return { code: state + out, map: null }
+  },
+})
+
 // The self-test page and source maps are for scripts/selftest.sh only (RUSTYCODE_SELFTEST=1); a release app ships neither.
 const selftest = process.env.RUSTYCODE_SELFTEST === "1"
 
@@ -139,7 +180,7 @@ export default defineConfig({
   publicDir: path.resolve(here, "../app/public"),
   envDir: path.resolve(here, "env"),
   // multiselect() comes first: it patches the sidebar's source, which has to happen before the app plugin compiles it.
-  plugins: [multiselect(), appPlugin, redirectIpcClient(), redirectBrand(), rebrand(), initialChunk],
+  plugins: [multiselect(), contextCollapse(), appPlugin, redirectIpcClient(), redirectBrand(), rebrand(), initialChunk],
   define: {
     "import.meta.env.OPENCODE_VERSION": JSON.stringify(version),
     "import.meta.env.VITE_OPENCODE_CHANNEL": JSON.stringify("dev"),

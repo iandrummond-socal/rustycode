@@ -4,7 +4,7 @@ OpenCode's desktop app, rebuilt as a small native Mac app.
 
 RustyCode shows OpenCode's own interface in the Mac's built-in web view, inside a Rust shell made with [Tauri](https://tauri.app), instead of shipping a copy of Chrome. It opens in about half a second and the app is **30 MB**, or **251 MB** with the OpenCode command-line tool bundled (OpenCode's own Mac app is 755 MB). It shares the same background service as OpenCode, so sessions, projects and settings carry over.
 
-> **Status: early, used daily by its author.** Apple Silicon Macs on macOS 14 or later only. No Linux or Windows version is planned for now. This is an independent project, **not affiliated with or endorsed by OpenCode**.
+> **Status: early, used daily by its author. A personal project, shared as-is: no support is promised.** Apple Silicon Macs on macOS 14 or later only. No Linux or Windows version is planned for now. This is an independent project, **not affiliated with or endorsed by OpenCode**.
 
 ## What you get
 
@@ -23,7 +23,9 @@ RustyCode shows OpenCode's own interface in the Mac's built-in web view, inside 
 
 ## Install
 
-1. Download `RustyCode-<version>-macos-arm64.zip` from the releases page and unzip it.
+1. Download one of these from the releases page and unzip it:
+   - **`RustyCode-<version>-lite-macos-arm64.zip`** (about 17 MB): uses the OpenCode command-line tool you already have installed. It must be **version 2.4.x** (this release works with 2.4.3 and 2.4.4); with another version the app shows a message on first launch.
+   - **`RustyCode-<version>-macos-arm64.zip`** (about 128 MB): has the OpenCode command-line tool inside, so nothing else is needed.
 2. Drag `RustyCode.app` into your Applications folder.
 3. **The first time you open it, macOS will refuse**, because the app is not signed with an Apple Developer ID. To allow it, once:
    - try to open the app, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**; or
@@ -39,6 +41,7 @@ You need an Apple Silicon Mac, [Rust](https://rustup.rs), [Bun](https://bun.sh),
 cargo install tauri-cli --version "^2" --locked
 bash scripts/fetch-upstream.sh   # downloads OpenCode at the pinned version (see upstream.lock) and prepares the page
 bash scripts/build-release.sh    # builds the page, fetches the matching CLI, and builds RustyCode.app
+# or: bash scripts/build-release.sh lite   (small app that uses the OpenCode CLI already installed)
 ```
 
 The app appears in `src-tauri/target/release/bundle/macos/`. To check it: `bash scripts/selftest.sh` runs the app in a test mode and prints a pass or fail for each of its checks.

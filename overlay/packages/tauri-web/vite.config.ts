@@ -186,6 +186,16 @@ const WORKING_PATCHES: [string, string][] = [
     "sections={groups}",
     'sections={(() => { const w = groups.find((g) => g.id === "working"); const rest = groups.filter((g) => g.id !== "working"); const i = rest.findIndex((g) => g.id === "recent"); return !w || i < 0 ? groups : [...rest.slice(0, i), w, ...rest.slice(i)] })()}',
   ],
+  // Sub-agents (child sessions) that are busy get an indented row under their parent while it is Working; the rows
+  // live in src/subagents/. The card is wrapped in a fragment so the rows can follow it.
+  [
+    "{(entry) => (\n            <InboxSessionCard\n              ref={(element) => {",
+    "{(entry) => (\n            <>\n            <InboxSessionCard\n              ref={(element) => {",
+  ],
+  [
+    "<DeleteDialog title={current.session.title} onConfirm={() => void inbox.remove(current)} />\n                ))\n              }}\n            />\n          )}",
+    "<DeleteDialog title={current.session.title} onConfirm={() => void inbox.remove(current)} />\n                ))\n              }}\n            />\n            {renderSubAgents(entry, (session) => inbox.open({ ...entry(), session }))}\n            </>\n          )}",
+  ],
 ]
 const sidebarWorking = (): Plugin => ({
   name: "opencode-tauri:sidebar-working",
@@ -197,7 +207,8 @@ const sidebarWorking = (): Plugin => ({
       if (out.split(from).length !== 2) throw new Error(`sidebarWorking: expected one match in ${WORKING_FILE} for: ${from.slice(0, 60)}...`)
       out = out.replace(from, () => to)
     }
-    return { code: out, map: null }
+    const mod = JSON.stringify(path.join(here, "src/subagents/index.ts"))
+    return { code: `import { renderSubAgents } from ${mod}\n${out}`, map: null }
   },
 })
 

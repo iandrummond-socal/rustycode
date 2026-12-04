@@ -88,3 +88,9 @@ D20: release builds bundle the pinned OpenCode CLI as a Tauri sidecar (`scripts/
 - **Why:** Working was a shelf pinned to the bottom corner of the sidebar, far from the New session button where the eye is.
 - **How:** a third build-time patch (`sidebarWorking` in `overlay/packages/tauri-web/vite.config.ts`) on `titlebar/inbox.tsx`. OpenCode has a shelf/inline setting, but inline puts Working below Recent, so the placement is forced off the shelf and the section is moved ahead of Recent, in the list and in the keyboard order (Cmd 1-9, Option up/down). The built-in placement menu choice no longer changes anything. Same fail-loudly rule as D21 and D22.
 - **Proven live** in a lite build: Working under New session and above Recent, the shelf gone.
+
+## D24: sub-agents show under their session in Working (3 Dec 2026, requested by the user)
+
+- **Why:** OpenCode's sidebar lists only top-level sessions (the list is fetched with `parentID: null`), so the sub-agents a session launches were invisible there. The parent already counted as Working while only its sub-agents ran; what was missing was a view of them.
+- **How:** the `sidebarWorking` patch in `overlay/packages/tauri-web/vite.config.ts` wraps each sidebar session card in a fragment and follows it with `renderSubAgents` (`src/subagents/index.ts`). While the parent is Working, each child session in its family that is itself busy gets a small indented row with a pulsing dot and its title; clicking opens that child. Nothing is stored; the rows follow the live session data. Not part of the Cmd 1-9 / Option arrow order and no archive or delete menu on them.
+- **Verification:** built into the page and the sidebar renders normally with nothing running. The rows themselves were tested by the user on a lite build, not by me (no sub-agent was running when I looked).

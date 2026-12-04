@@ -82,3 +82,9 @@ D20: release builds bundle the pinned OpenCode CLI as a Tauri sidecar (`scripts/
 - **Why:** the list of raw message rows ran for the whole height of the right-hand pane and is rarely needed.
 - **How:** a second build-time patch (`contextCollapse` in `overlay/packages/tauri-web/vite.config.ts`) edits `packages/gui-plugins/src/context/tab.tsx`: the heading becomes a button with an arrow and the message count, and the list only renders while open. Same fail-loudly rule as D21 (each anchor must match exactly once). The choice is kept in `localStorage` (`rustycode.rawMessages`), folded by default. Export session is unchanged.
 - **Proven live** in a lite build: folded on open, click opens, click folds.
+
+## D23: the sidebar's Working section sits above Recent (3 Dec 2026, requested by the user)
+
+- **Why:** Working was a shelf pinned to the bottom corner of the sidebar, far from the New session button where the eye is.
+- **How:** a third build-time patch (`sidebarWorking` in `overlay/packages/tauri-web/vite.config.ts`) on `titlebar/inbox.tsx`. OpenCode has a shelf/inline setting, but inline puts Working below Recent, so the placement is forced off the shelf and the section is moved ahead of Recent, in the list and in the keyboard order (Cmd 1-9, Option up/down). The built-in placement menu choice no longer changes anything. Same fail-loudly rule as D21 and D22.
+- **Proven live** in a lite build: Working under New session and above Recent, the shelf gone.

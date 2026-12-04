@@ -172,6 +172,35 @@ const toggleRaw = () => {
   },
 })
 
+// 5. The sidebar's Working section sits just above Recent (under New session), not on a shelf at the bottom corner.
+// OpenCode already has a shelf/inline setting, but "inline" puts Working below Recent, so the placement is forced here
+// and the section is moved ahead of Recent, in the list and in the keyboard order. Anchors must match exactly once.
+const WORKING_FILE = "/packages/app/src/shell/titlebar/inbox.tsx"
+const WORKING_PATCHES: [string, string][] = [
+  ['const shelf = () => state.workingPlacement === "shelf"', "const shelf = () => false"],
+  [
+    "      ...visible.recent,\n      ...(shelf() ? [] : working),",
+    "      ...(shelf() ? [] : working),\n      ...visible.recent,",
+  ],
+  [
+    "sections={groups}",
+    'sections={(() => { const w = groups.find((g) => g.id === "working"); const rest = groups.filter((g) => g.id !== "working"); const i = rest.findIndex((g) => g.id === "recent"); return !w || i < 0 ? groups : [...rest.slice(0, i), w, ...rest.slice(i)] })()}',
+  ],
+]
+const sidebarWorking = (): Plugin => ({
+  name: "opencode-tauri:sidebar-working",
+  enforce: "pre",
+  transform(code, id) {
+    if (!id.split("?")[0].endsWith(WORKING_FILE)) return null
+    let out = code
+    for (const [from, to] of WORKING_PATCHES) {
+      if (out.split(from).length !== 2) throw new Error(`sidebarWorking: expected one match in ${WORKING_FILE} for: ${from.slice(0, 60)}...`)
+      out = out.replace(from, () => to)
+    }
+    return { code: out, map: null }
+  },
+})
+
 // The self-test page and source maps are for scripts/selftest.sh only (RUSTYCODE_SELFTEST=1); a release app ships neither.
 const selftest = process.env.RUSTYCODE_SELFTEST === "1"
 
@@ -180,7 +209,7 @@ export default defineConfig({
   publicDir: path.resolve(here, "../app/public"),
   envDir: path.resolve(here, "env"),
   // multiselect() comes first: it patches the sidebar's source, which has to happen before the app plugin compiles it.
-  plugins: [multiselect(), contextCollapse(), appPlugin, redirectIpcClient(), redirectBrand(), rebrand(), initialChunk],
+  plugins: [multiselect(), sidebarWorking(), contextCollapse(), appPlugin, redirectIpcClient(), redirectBrand(), rebrand(), initialChunk],
   define: {
     "import.meta.env.OPENCODE_VERSION": JSON.stringify(version),
     "import.meta.env.VITE_OPENCODE_CHANNEL": JSON.stringify("dev"),

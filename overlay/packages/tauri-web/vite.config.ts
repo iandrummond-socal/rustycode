@@ -97,6 +97,40 @@ const rebrand = (): Plugin => ({
   transformIndexHtml: (html) => rebrandText(html),
 })
 
+// 3. Select several sidebar sessions (Cmd click, Shift click) and archive them together. The sidebar's session cards
+// (InboxSessionCard) are patched while building; the behaviour is in src/multiselect/. Each anchor must match exactly
+// once, so an upstream change to that code fails the build loudly instead of silently dropping the feature.
+const MULTISELECT_FILE = "/packages/app/src/shell/titlebar/inbox.tsx"
+const MULTISELECT_PATCHES: [string, string][] = [
+  [
+    "  const navigation = useContext(InboxNavigation)\n  const id = createUniqueId()\n\n  const status = () => props.status",
+    "  const navigation = useContext(InboxNavigation)\n  const id = createUniqueId()\n  multiRegister(() => props.focusKey ?? id, () => props.onArchive)\n\n  const status = () => props.status",
+  ],
+  [
+    "        data-focus-key={props.focusKey}\n        data-roving\n",
+    '        data-focus-key={props.focusKey}\n        data-session-key={props.focusKey ?? id}\n        data-multi-selected={multiSelected(props.focusKey ?? id) ? "" : undefined}\n        data-roving\n',
+  ],
+  [
+    '<Menu.Item onSelect={props.onArchive}>{language.t("common.archive")}</Menu.Item>',
+    '<Menu.Item onSelect={() => multiArchive(props.focusKey ?? id, props.onArchive)}>{language.t("common.archive")}</Menu.Item>',
+  ],
+]
+const multiselect = (): Plugin => ({
+  name: "opencode-tauri:multiselect",
+  enforce: "pre",
+  transform(code, id) {
+    const file = id.split("?")[0]
+    if (!file.endsWith(MULTISELECT_FILE)) return null
+    let out = code
+    for (const [from, to] of MULTISELECT_PATCHES) {
+      if (out.split(from).length !== 2) throw new Error(`multiselect: expected one match in ${MULTISELECT_FILE} for: ${from.slice(0, 60)}...`)
+      out = out.replace(from, () => to)
+    }
+    const mod = JSON.stringify(path.join(here, "src/multiselect/index.ts"))
+    return { code: `import { multiRegister, multiSelected, multiArchive } from ${mod}\n${out}`, map: null }
+  },
+})
+
 // The self-test page and source maps are for scripts/selftest.sh only (RUSTYCODE_SELFTEST=1); a release app ships neither.
 const selftest = process.env.RUSTYCODE_SELFTEST === "1"
 
@@ -104,7 +138,8 @@ export default defineConfig({
   root: path.resolve(here, "../desktop/src/renderer"),
   publicDir: path.resolve(here, "../app/public"),
   envDir: path.resolve(here, "env"),
-  plugins: [appPlugin, redirectIpcClient(), redirectBrand(), rebrand(), initialChunk],
+  // multiselect() comes first: it patches the sidebar's source, which has to happen before the app plugin compiles it.
+  plugins: [multiselect(), appPlugin, redirectIpcClient(), redirectBrand(), rebrand(), initialChunk],
   define: {
     "import.meta.env.OPENCODE_VERSION": JSON.stringify(version),
     "import.meta.env.VITE_OPENCODE_CHANNEL": JSON.stringify("dev"),

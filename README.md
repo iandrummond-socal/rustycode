@@ -9,6 +9,7 @@ RustyCode shows OpenCode's own interface in the Mac's built-in web view, inside 
 ## What you get
 
 - OpenCode's interface as it is, with the name, logo and icon changed to RustyCode.
+- **Select several sessions and archive them together:** Cmd-click or Shift-click cards in the sidebar, then click Archive in the bar that appears (or right-click and choose Archive). Escape or Clear drops the selection. This is an addition: OpenCode's own app archives one at a time.
 - A native menu bar, a window that remembers its size and place, notifications, drag-and-drop of files from Finder, and links that open in your browser.
 - Closing the window hides it (the Dock icon reopens it), and the background service keeps running unless you turn that off.
 - Release builds carry OpenCode's command-line tool inside the app, so nothing else needs installing.

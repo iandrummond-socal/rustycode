@@ -102,3 +102,10 @@ D20: release builds bundle the pinned OpenCode CLI as a Tauri sidecar (`scripts/
 - **Reduce Motion:** the user's Mac has macOS Reduce Motion on. 0.1.5 switched the dots' animation off under it, so the running dot sat solid; 0.1.6 keeps the opacity blink under Reduce Motion (only the spreading ring becomes the same slow blink).
 - **Colour history:** 0.1.5 shipped orange running and amber-then-yellow blocked; 0.1.6 is the user's choice of blue, orange-red and green.
 - **Verification:** in a lite build the dot was seen blinking on a real running session (orange, before the recolour). The blue, orange-red, green and crimson states were not seen by me; no session was running, blocked, done or failed when I looked. The colours are in the shipped page.
+
+## D26: the right panel's header buttons work on every session (4 Dec 2026, reported by the user)
+
+- **Problem:** the context ring, "Session details" and "Toggle review" buttons did nothing on recently opened sessions. They worked on older sessions.
+- **Cause (read in OpenCode's source, confirmed by the fix working):** the right panel's open/closed state is stored per open tab (`setRegion` in `shell/tabs/tabs.tsx` returns when there is no tab). The Inbox sidebar opens a session without making a tab, so on those sessions the buttons wrote nothing. Older sessions that still had a saved tab were fine. Not caused by the sidebar patches (a build without them failed the same way).
+- **Fix:** the `sharedSidePanel` patch in `overlay/packages/tauri-web/vite.config.ts` makes the setting "Keep side panel open across sessions" default to on. That setting bypasses the per-tab store. A value the member sets in Settings still wins. Side effect: opening or closing the panel in one session applies to all.
+- **Verification:** the user opened the previously dead sessions in the 0.1.7 lite build and the buttons worked. Not re-tested on the full build by me.

@@ -172,6 +172,21 @@ const toggleRaw = () => {
   },
 })
 
+// 6. The right panel's open/closed state is stored per tab, and the Inbox sidebar opens sessions without making one, so
+// the header buttons (context ring, session details, toggle review) did nothing on those sessions. The shared side panel
+// setting skips the per-tab store, so it now defaults to on (a value the member has set themselves still wins).
+const SETTINGS_FILE = "/packages/app/src/settings/model.tsx"
+const SHARED_FROM = "sharedSidePanel: withFallback(() => store.general?.sharedSidePanel, false),"
+const sharedSidePanel = (): Plugin => ({
+  name: "opencode-tauri:shared-side-panel",
+  enforce: "pre",
+  transform(code, id) {
+    if (!id.split("?")[0].endsWith(SETTINGS_FILE)) return null
+    if (code.split(SHARED_FROM).length !== 2) throw new Error(`sharedSidePanel: expected one match in ${SETTINGS_FILE}`)
+    return { code: code.replace(SHARED_FROM, () => SHARED_FROM.replace("false)", "true)")), map: null }
+  },
+})
+
 // 5. The sidebar's Working section sits just above Recent (under New session), not on a shelf at the bottom corner.
 // OpenCode already has a shelf/inline setting, but "inline" puts Working below Recent, so the placement is forced here
 // and the section is moved ahead of Recent, in the list and in the keyboard order. Anchors must match exactly once.
@@ -221,7 +236,7 @@ export default defineConfig({
   publicDir: path.resolve(here, "../app/public"),
   envDir: path.resolve(here, "env"),
   // multiselect() comes first: it patches the sidebar's source, which has to happen before the app plugin compiles it.
-  plugins: [multiselect(), sidebarWorking(), contextCollapse(), appPlugin, redirectIpcClient(), redirectBrand(), rebrand(), initialChunk],
+  plugins: [multiselect(), sidebarWorking(), contextCollapse(), sharedSidePanel(), appPlugin, redirectIpcClient(), redirectBrand(), rebrand(), initialChunk],
   define: {
     "import.meta.env.OPENCODE_VERSION": JSON.stringify(version),
     "import.meta.env.VITE_OPENCODE_CHANNEL": JSON.stringify("dev"),

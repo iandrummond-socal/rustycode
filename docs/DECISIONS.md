@@ -130,3 +130,9 @@ D20: release builds bundle the pinned OpenCode CLI as a Tauri sidecar (`scripts/
 - **Deferred, by the user:** signing and notarization (checkpoint 12). There is no Developer ID identity in the keychain (`security find-identity -v -p codesigning` lists none) and no Apple Developer Program membership. The app stays ad-hoc signed: fine on this Mac; on another Mac Gatekeeper warns and the user has to right-click then Open. Revisit when there is an account; the plan's checkpoint 12 steps stand as written.
 - **Skipped on purpose:** the in-app updater (checkpoint 13). The plan recommends skipping it for personal use; updating is `docs/UPGRADING.md` plus a release.
 - **Noted:** the plan's text still says the pin is 2.4.3; the real pin is v2.4.4 (`upstream.lock`). A newer CLI package, 2.4.5, exists; not adopted, the pin stays until there is a reason to move.
+
+## D30: Context pane opens after the first message of a new session (6 Dec 2026, requested by the user)
+
+- **What:** when the first message is submitted from a new-session draft, the right-hand Context pane opens by itself. Only the first message: a pane the user closed stays closed on follow-ups, and an already-open pane is left alone. No setting; always on.
+- **How:** build-time patch `autoContext` in `overlay/packages/tauri-web/vite.config.ts` (anchors fail the build if they stop matching exactly once). `tabs.tsx` marks the new session id in a global set when a draft becomes a session; `context/indicator.tsx` runs an effect that, on seeing a marked id, removes it and calls `viewContext()`.
+- **Verification:** seen on screen in the lite build: "Hello world" opened the pane with Subscription usage and session details; after closing it, a follow-up ("Try again") left it closed. NOT tested: a first submit that fails and rolls back to a draft (the pane might open for nothing); full build not click-tested.

@@ -1,6 +1,6 @@
 [package]
 name = "rustycode"
-version = "0.1.9"
+version = "0.1.10"
 description = "RustyCode: OpenCode Desktop on Tauri, a small native Mac shell"
 license = "MIT"
 edition = "2021"

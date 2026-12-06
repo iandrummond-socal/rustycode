@@ -233,6 +233,52 @@ const sidebarWorking = (): Plugin => ({
   },
 })
 
+// 7. Submitting the first message of a new session opens the Context pane at once, so the usage meters are in view while
+// the model works. prepareSession (draft becomes session) only runs for that first message, so follow-ups and a pane the
+// member closed are left alone. The session id is handed over on globalThis; the Context ring (already mounted in the
+// session header) opens the pane when it sees its session id there. Each anchor must match exactly once.
+const AUTO_CONTEXT_FILES: Record<string, [string, string][]> = {
+  "/packages/app/src/shell/tabs/tabs.tsx": [
+    [
+      'const next = { type: "session" as const, ...session }',
+      'const next = { type: "session" as const, ...session }\n        ;((globalThis as any).__rustycodeAutoContext ??= new Set<string>()).add(session.sessionId)',
+    ],
+  ],
+  "/packages/gui-plugins/src/context/indicator.tsx": [
+    [
+      'import { Show, createMemo, type ComponentProps, type JSX } from "solid-js"',
+      'import { Show, createEffect, createMemo, type ComponentProps, type JSX } from "solid-js"',
+    ],
+    [
+      "  const circle = () => (",
+      `  createEffect(() => {
+    const id = props.session.id
+    const pending = (globalThis as any).__rustycodeAutoContext as Set<string> | undefined
+    if (!id || !pending?.has(id)) return
+    pending.delete(id)
+    viewContext()
+  })
+
+  const circle = () => (`,
+    ],
+  ],
+}
+const autoContext = (): Plugin => ({
+  name: "opencode-tauri:auto-context",
+  enforce: "pre",
+  transform(code, id) {
+    const clean = id.split("?")[0]
+    const file = Object.keys(AUTO_CONTEXT_FILES).find((f) => clean.endsWith(f))
+    if (!file) return null
+    let out = code
+    for (const [from, to] of AUTO_CONTEXT_FILES[file]) {
+      if (out.split(from).length !== 2) throw new Error(`autoContext: expected one match in ${file} for: ${from.slice(0, 60)}...`)
+      out = out.replace(from, () => to)
+    }
+    return { code: out, map: null }
+  },
+})
+
 // The self-test page and source maps are for scripts/selftest.sh only (RUSTYCODE_SELFTEST=1); a release app ships neither.
 const selftest = process.env.RUSTYCODE_SELFTEST === "1"
 
@@ -241,7 +287,7 @@ export default defineConfig({
   publicDir: path.resolve(here, "../app/public"),
   envDir: path.resolve(here, "env"),
   // multiselect() comes first: it patches the sidebar's source, which has to happen before the app plugin compiles it.
-  plugins: [multiselect(), sidebarWorking(), contextCollapse(), sharedSidePanel(), appPlugin, redirectIpcClient(), redirectBrand(), rebrand(), initialChunk],
+  plugins: [multiselect(), sidebarWorking(), contextCollapse(), sharedSidePanel(), autoContext(), appPlugin, redirectIpcClient(), redirectBrand(), rebrand(), initialChunk],
   define: {
     "import.meta.env.OPENCODE_VERSION": JSON.stringify(version),
     "import.meta.env.VITE_OPENCODE_CHANNEL": JSON.stringify("dev"),

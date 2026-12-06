@@ -15,7 +15,7 @@ RustyCode shows OpenCode's own interface in the Mac's built-in web view, inside 
 - **Sub-agents under Working:** while a session is Working, each of its busy sub-agents shows as a small row beneath it; click to open it.
 - **Status dots:** a blinking blue dot while a session runs, a pulsing orange-red dot and a faint row tint when it is blocked on a permission or question, a solid green dot when it has finished and you haven't opened it, a crimson dot when it failed.
 - **Subscription usage:** the Context pane starts with how much of your OpenAI (Codex) and OpenCode Go limits are used, as bars with reset times (needs Codex installed and an OpenCode sign-in; folds away with the arrow, and shows when it was last updated).
-- **Context pane opens by itself:** after you send the first message of a new session, the Context pane opens on its own. Close it and it stays closed for follow-ups.
+- **Context pane opens by itself:** after you send the first message of a new session, the Context pane opens on its own, at 28% of the window wide. Close it and it stays closed for follow-ups.
 - **Side panel buttons work everywhere:** the context ring, session details and toggle review buttons open the right panel on every session; the side panel now stays open across sessions by default (Settings → General turns that off).
 - A native menu bar, a window that remembers its size and place, notifications, drag-and-drop of files from Finder, and links that open in your browser.
 - Closing the window hides it (the Dock icon reopens it), and the background service keeps running unless you turn that off.

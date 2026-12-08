@@ -142,3 +142,10 @@ D20: release builds bundle the pinned OpenCode CLI as a Tauri sidecar (`scripts/
 - **What:** when D30's automatic open fires, the pane takes 28% of the window width (about 534 pt on the member's window, from his reference screenshot `width.png`; floor 320 px). "Same share" was the member's choice over a fixed width. Once, on that open only; a later drag of the divider is his and wins.
 - **How:** `autoContext` in `overlay/packages/tauri-web/vite.config.ts` gained a third file: `runtime/plugin/side-region.tsx` gets an effect that, once the pane is open for a marked session, sets the chat panel width to row width less 8 px less 28% of `window.innerWidth` (`view().session.resize`). The Context ring's effect marks the session on `globalThis.__rustycodeAutoWidth`. Anchors fail the build if they stop matching once.
 - **Verification:** member tested the lite build and said ship. Not tested by me: other window sizes, a very narrow window (floors apply).
+
+## D32: the Context pane is capped at 28% of the window (8 Dec 2026, reported by the user)
+
+- **Symptom:** the Context pane took about 56% of a 1512 pt window, with the chat squeezed to its 400 px minimum, and sessions kept that width afterwards.
+- **Cause:** D31 took `root()?.parentElement` as the pane row. It is the pane's own wrapper, so 28% was subtracted from the pane's width instead of the row's, and the result was saved for the session.
+- **Fix:** replaces D31's one-off resize. The user's rule is "no more than 28%", so the Context panel declares `maxShare: 0.28` and `session/screen-layout.ts` caps its width with it: every session, however the pane was opened, and on window resize. A drag can make it narrower, never wider. Below about 1140 pt the 320 px floor wins.
+- **Verification:** debug build on screen at 1512 pt: 425 pt (28.1%) on two sessions that existed before the fix and after a new first message; still 28% after shrinking the window to 1280 pt and back; a drag narrows it and a drag wider stops at 28%. Not tested: the release build, other side panels (they are not capped by design).

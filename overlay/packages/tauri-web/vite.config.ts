@@ -256,32 +256,45 @@ const AUTO_CONTEXT_FILES: Record<string, [string, string][]> = {
     const pending = (globalThis as any).__rustycodeAutoContext as Set<string> | undefined
     if (!id || !pending?.has(id)) return
     pending.delete(id)
-    ;((globalThis as any).__rustycodeAutoWidth ??= new Set<string>()).add(id)
     viewContext()
   })
 
   const circle = () => (`,
     ],
   ],
-  // The pane opens at 28% of the window (the member's reference width), once, right after the automatic open: the chat
-  // panel is given the rest of the row. A later drag of the divider is the member's and wins.
-  "/packages/app/src/runtime/plugin/side-region.tsx": [
+  // The Context pane is never wider than 28% of the window, on any session, however it was opened (D32). The panel
+  // declares the share; the screen layout caps its width with it, above any width saved for a session or by a drag.
+  "/packages/gui-plugins/src/context/renderer.tsx": [
+    ['      region: "side",\n', '      region: "side",\n      ...{ maxShare: 0.28 },\n'],
+  ],
+  "/packages/app/src/session/screen-layout.ts": [
     [
-      "  const lowerHeight = createMemo(() => Math.round(column.height * (1 - view().split.ratio())))",
-      `  const lowerHeight = createMemo(() => Math.round(column.height * (1 - view().split.ratio())))
+      'import { createMemo, type Accessor } from "solid-js"',
+      'import { createMemo, createSignal, onCleanup, type Accessor } from "solid-js"',
+    ],
+    [
+      "  const sized = createMemo(() => {",
+      `  const [windowWidth, setWindowWidth] = createSignal(window.innerWidth)
+  const onWindowResize = () => setWindowWidth(window.innerWidth)
+  window.addEventListener("resize", onWindowResize)
+  onCleanup(() => window.removeEventListener("resize", onWindowResize))
 
-  createEffect(() => {
-    const id = params.id
-    const pending = (globalThis as any).__rustycodeAutoWidth as Set<string> | undefined
-    if (!id || !pending?.has(id) || !tabsOpen()) return
-    pending.delete(id)
-    requestAnimationFrame(() => {
-      const row = root()?.parentElement
-      if (!row) return
-      const side = Math.max(320, Math.round(window.innerWidth * 0.28))
-      view().session.resize(Math.max(400, row.clientWidth - 8 - side))
-    })
-  })`,
+  const sized = createMemo(() => {`,
+    ],
+    [
+      "    const key = panelKey(entry.plugin, entry.provider.id)\n",
+      `    const key = panelKey(entry.plugin, entry.provider.id)
+    const share = (entry.provider as { maxShare?: number }).maxShare
+
+    if (share) {
+      const max = Math.max(SIDE_PANE_WIDTH_MIN, Math.round(windowWidth() * share))
+
+      return {
+        width: Math.min(input.widths.get(key) ?? max, max),
+        resize: (next: number) => input.widths.set(key, next),
+      }
+    }
+`,
     ],
   ],
 }

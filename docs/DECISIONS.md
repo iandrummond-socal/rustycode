@@ -149,3 +149,42 @@ D20: release builds bundle the pinned OpenCode CLI as a Tauri sidecar (`scripts/
 - **Cause:** D31 took `root()?.parentElement` as the pane row. It is the pane's own wrapper, so 28% was subtracted from the pane's width instead of the row's, and the result was saved for the session.
 - **Fix:** replaces D31's one-off resize. The user's rule is "no more than 28%", so the Context panel declares `maxShare: 0.28` and `session/screen-layout.ts` caps its width with it: every session, however the pane was opened, and on window resize. A drag can make it narrower, never wider. Below about 1140 pt the 320 px floor wins.
 - **Verification:** debug build on screen at 1512 pt: 425 pt (28.1%) on two sessions that existed before the fix and after a new first message; still 28% after shrinking the window to 1280 pt and back; a drag narrows it and a drag wider stops at 28%. Not tested: the release build, other side panels (they are not capped by design).
+
+## D33: desktop pet, checkpoint 1: the window works; hidden-page timers run at about 2 seconds (15 Dec 2026)
+
+- **What:** a native non-activating `NSPanel` (`src-tauri/src/pet/panel.rs`) with a debug-only placeholder (`RUSTYCODE_PET_DEMO=1`) and hidden-page probe (`RUSTYCODE_PET_PROBE=default|live|create`), run in the isolated "RustyCode Pet Test" (`scripts/pet-test-app.sh`, scripted model `scripts/pet-fake-model.ts`). Nothing is visible to a normal user yet.
+- **Gate, on macOS 27.3:**
+  1. Typing in TextEdit while the placeholder changes state: passed, no character lost, TextEdit stayed in front.
+  2. Drag: passed, TextEdit stayed active.
+  3. Transparent corner: passed, the click did not reach the panel.
+  4. First click on the body: passed.
+  5. Right-click and Control-click menu, and dismissing it: passed, RustyCode never became active. While the menu is open it holds the keyboard, as any context menu does.
+  6. Over another app's full-screen window (its own Space): passed.
+  7. Main window closed with the red button: passed, the placeholder stayed. Closing within 10 s of launch brings the window back (the existing safety net in `window.rs`; Task 3.2 fixes it).
+  8. Hidden page: the page never slept, and after 10 minutes hidden a permission request reached `ShellNotify` about 1 s after it was sent. **The timer line was missed:** the 1 s probe ran about every 2 s (longest gap 2.19 s) against a limit of 2 s. `live` (policy 0 -> 2) and `create` (throttling disabled) showed the same rhythm, so neither is worth its cost. `default` ran 10 minutes; `create` about 4; `live` about 1 minute hidden. Switching `live` back off was not observed.
+- **Decided (15 Dec, by the user):** accept the 2 s timer and use `default`. Nothing in the feed may depend on a short timer while the window is hidden.
+- **Not tested:** macOS 14; a second display; the placeholder under another app's floating window.
+- **Known limit (feed, checkpoint 2):** a waiting session older than the newest 50 is seen only once something has loaded it, exactly as in the sidebar.
+
+### D33 live loop (15 Dec, Task 3.4, test app with the fake model, macOS 27.3)
+- **1-3, job, permission, finish:** working pose, `!` badge, click lands on the exact session, nothing approved by the pet, one hop after the user answered.
+- **4, window closed:** a click on the pet reopens the window on the waiting session.
+- **5, two waiting:** the older opens first, the count drops as each is answered; a question shows `?`.
+- **6, interrupt and failure:** no hop after an interrupt; a failure slumps and opening the session clears it; failure then success in one session hops and stops slumping.
+- **7, sub-agent:** the click lands on the parent with the request visible.
+- **8, hidden 10 minutes:** fired 07:10:58.66, badge logged 07:10:59 (within the 2 s limit).
+- **9, layouts:** passed in Top tabs, Inbox, and with the sidebar closed. Side tabs not tried.
+- **Behaviour to know:** with nothing needing the user, a click on the pet opens the oldest running session (the reducer table); only View > Go to Session That Needs You is limited to waiting or failed.
+
+
+### D33 closing pass, unattended half (15 Dec, Task 4.3)
+- Relaunch keeps mode and position. View > Reload clears the state and the new page reports again.
+- Test service killed under a running job: the pet dropped to Idle, the app restarted the service within seconds, the pet showed Work again and hopped once when the job really finished. No false hop. The "not connected" label was too brief to see.
+- The pet is exposed to accessibility as a button with its sentence as the label, and an accessibility press works as a click. VoiceOver itself not tried.
+- Hand checks, done by the user on 16 Dec and reported as "All passed": light and dark wallpaper, Reduce Motion, display scaling, sleep and wake, unplugging a display, VoiceOver.
+- Still not tried: macOS 14, the Side tabs layout.
+
+## D34: v0.1.13 ships the desktop pet (16 Dec 2026, requested by the user)
+
+- **What:** the pet from D33 is in a release; it is off by default (View > Desktop Pet), so nothing changes for anyone until they turn it on.
+- **Tested:** hand checks passed (see D33). Not tried: macOS 14, the Side tabs layout. The built-in self-test was not run for this release because it needs the daily app quit.

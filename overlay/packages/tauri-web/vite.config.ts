@@ -314,6 +314,24 @@ const autoContext = (): Plugin => ({
   },
 })
 
+// 8. The desktop pet's feed (src/pet/): a component that renders nothing, mounted in MainShell because MainShell stays
+// mounted across routes and sits inside every provider the session inbox needs (the Inbox sidebar is only mounted in
+// the Inbox layout). It sends the pet each root session's state and opens the session a pet click asks for. The anchor
+// must match exactly once.
+const PET_FILE = "/packages/app/src/shell/shell.tsx"
+const PET_ANCHOR = "      <Titlebar verticalTabs={verticalTabs() ? { mount: state.tabsMount } : undefined} />"
+const petFeed = (): Plugin => ({
+  name: "opencode-tauri:pet-feed",
+  enforce: "pre",
+  transform(code, id) {
+    if (!id.split("?")[0].endsWith(PET_FILE)) return null
+    if (code.split(PET_ANCHOR).length !== 2) throw new Error(`petFeed: expected one match in ${PET_FILE} for: ${PET_ANCHOR.slice(0, 60)}...`)
+    const out = code.replace(PET_ANCHOR, () => `      <PetFeed />\n${PET_ANCHOR}`)
+    const mod = JSON.stringify(path.join(here, "src/pet/index.ts"))
+    return { code: `import { PetFeed } from ${mod}\n${out}`, map: null }
+  },
+})
+
 // The self-test page and source maps are for scripts/selftest.sh only (RUSTYCODE_SELFTEST=1); a release app ships neither.
 const selftest = process.env.RUSTYCODE_SELFTEST === "1"
 
@@ -322,7 +340,7 @@ export default defineConfig({
   publicDir: path.resolve(here, "../app/public"),
   envDir: path.resolve(here, "env"),
   // multiselect() comes first: it patches the sidebar's source, which has to happen before the app plugin compiles it.
-  plugins: [multiselect(), sidebarWorking(), contextCollapse(), sharedSidePanel(), autoContext(), appPlugin, redirectIpcClient(), redirectBrand(), rebrand(), initialChunk],
+  plugins: [multiselect(), sidebarWorking(), contextCollapse(), sharedSidePanel(), autoContext(), petFeed(), appPlugin, redirectIpcClient(), redirectBrand(), rebrand(), initialChunk],
   define: {
     "import.meta.env.OPENCODE_VERSION": JSON.stringify(version),
     "import.meta.env.VITE_OPENCODE_CHANNEL": JSON.stringify("dev"),

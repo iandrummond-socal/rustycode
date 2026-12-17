@@ -42,12 +42,16 @@ It is disposable and rebuilt from the pin.
      A tag must be handled or stubbed exactly once; the Rust test below enforces it.
    - Then `bun inventory/inventory.ts --write` rewrites `docs/BRIDGE_INVENTORY.md` from `tiers.json`.
 5. **Run the tests.**
-   `bun test inventory` and `cargo test --manifest-path src-tauri/Cargo.toml` (60 pass, 1 ignored today).
+   `bun test inventory` and `cargo test --manifest-path src-tauri/Cargo.toml` (137 pass, 1 ignored today).
+   Then `bun run --cwd vendor/opencode/packages/tauri-web typecheck`.
+   It checks our overlay code against the new OpenCode code, so it fails when a function or type we import from OpenCode changed shape (the desktop pet's feed relies on several; see below).
+   The page build in step 6 does not catch that.
 6. **Build the web app.**
    `bash scripts/build-web.sh`.
    Our build-time patches in `vite.config.ts` look for exact pieces of OpenCode's code and throw if a piece is missing or appears twice.
    A throw here means upstream changed that code: read the plugin's comment, find the new shape in `vendor/opencode`, update the anchor in `vite.config.ts`, and build again.
    Fix the anchor; never loosen the check.
+   The typecheck in step 5 does not see these patches, so a clean typecheck says nothing about them.
 7. **Fetch the new bundled CLI.**
    `bash scripts/fetch-cli.sh`.
    It downloads the pinned CLI, signs it ad hoc, and refuses to continue if `--version` does not match the pin.
@@ -57,6 +61,24 @@ It is disposable and rebuilt from the pin.
 9. **Check it by hand.**
    Build and open a lite build (`bash scripts/build-release.sh lite`), then walk the list in `docs/COMPAT_REPORT.md` quickly: launch, a session end to end, the terminal, the Context pane (the usage block too), the sidebar, a window drag, an external link.
 10. **Ship it** the usual way: bump the version in `src-tauri/tauri.conf.json` and line 3 of `src-tauri/Cargo.toml`, add a `docs/DECISIONS.md` entry, then `bash scripts/build-release.sh lite`, `bash scripts/package.sh`, the same two for the full build, and publish.
+
+## What the desktop pet relies on
+
+The desktop pet's feed (`overlay/packages/tauri-web/src/pet/index.ts`) runs inside OpenCode's page and uses OpenCode's own code rather than copies of it.
+After an upgrade, check these still exist and mean the same thing:
+
+- **The anchor.** The `petFeed` plugin in `vite.config.ts` puts `<PetFeed />` in `MainShell` (`packages/app/src/shell/shell.tsx`), on the line before `<Titlebar verticalTabs={verticalTabs() ? { mount: state.tabsMount } : undefined} />`.
+  If that line moved or changed, step 6 throws; put the feed back somewhere that stays mounted across routes and sits inside every provider `createSessionInbox` needs.
+- **`createSessionInbox`** (`packages/app/src/shell/titlebar/inbox-model.ts`) and its `entries`, `loading`, `selected` and `byKey`, plus `inboxArchived` and the six `InboxStatus` values.
+  The feed maps those six to its four states in `src/pet/rules.ts` (`UpstreamStatus`, `petState`); a new status fails the typecheck and needs a rule there and a test.
+- **`openNotificationSession`** (`packages/app/src/shell/notifications/notification.tsx`), which a pet click uses to open a session in any sidebar layout.
+- **The `session.execution.*` events** (`started`, `succeeded`, `failed`, `interrupted`, the last with its `reason`), read through each server's `data.on`, plus `session.archived`, `session.deleted` and `server.connected`.
+  The hop and the droop come only from these events; if they stop firing, the pet never hops or droops, and no test fails.
+- **The server and session plumbing:** `useServers().visible`, `useGlobal().serverCtx`, `useTabs`, `sdk.connection.status()`, `sdk.api.session.active()`, and `data.session.get`, `sync` and `missing`.
+
+Step 5's typecheck catches a changed name or signature in any of these.
+It cannot catch a change in meaning, such as an event that still exists but fires at a different moment.
+For that, after an upgrade, run the pet's live check in `.claude/skills/verify-rustycode/features/desktop-pet.md` in the pet test app.
 
 ## If it goes wrong
 

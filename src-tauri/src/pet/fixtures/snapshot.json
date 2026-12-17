@@ -1,0 +1,13 @@
+{
+  "feed": "feed-fixture",
+  "rev": 7,
+  "ready": true,
+  "sessions": [
+    { "token": "t1", "state": "approval", "since": 1700000000000, "finish": null },
+    { "token": "t2", "state": "input", "since": 1700000100000, "finish": null },
+    { "token": "t3", "state": "working", "since": null, "finish": null },
+    { "token": "t4", "state": "idle", "since": 1700000200000, "finish": { "seq": 1, "outcome": "succeeded" } },
+    { "token": "t5", "state": "idle", "since": 1700000300000, "finish": { "seq": 2, "outcome": "failed" } },
+    { "token": "t6", "state": "idle", "since": 1700000400000, "finish": { "seq": 3, "outcome": "interrupted" } }
+  ]
+}

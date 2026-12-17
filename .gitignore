@@ -30,3 +30,6 @@ CLAUDE.md
 AGENTS.md
 
 dist-release/
+
+# verification evidence (shows real session titles; never publish)
+.verify/

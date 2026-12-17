@@ -62,6 +62,7 @@ pub async fn handle(app: &AppHandle, window: &WebviewWindow, tag: &str, p: &Opti
     let num = |name: &str| p.as_ref().and_then(|v| v.get(name)).and_then(Value::as_f64);
     Some(match tag {
         "WindowThemeReady" | "WindowShow" => {
+            crate::window::page_shown();
             window.show().map_err(fail).and_then(|_| window.set_focus().map_err(fail)).map(|_| Value::Null)
         }
         "WindowSetFocus" => window.set_focus().map_err(fail).map(|_| Value::Null),

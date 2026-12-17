@@ -1,6 +1,6 @@
 [package]
 name = "rustycode"
-version = "0.1.12"
+version = "0.1.13"
 description = "RustyCode: OpenCode Desktop on Tauri, a small native Mac shell"
 license = "MIT"
 edition = "2021"
@@ -38,4 +38,14 @@ tauri-plugin-notification = "2.8.1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-web-kit = { version = "0.3.2", features = ["WKWebView"] }
+# Every objc2 framework crate is pinned to the 0.3.2 Tauri already locks, with default features off and an
+# explicit list, so only the classes the app calls are compiled in. The desktop pet's panel needs the AppKit,
+# Core Graphics and Quartz Core lines (the atlas is decoded by Core Graphics, the badge text is a CATextLayer,
+# and the display, wake and Reduce Motion notices come through NSNotificationCenter); its hidden-page probe
+# needs WKPreferences and WKWebViewConfiguration.
+objc2-web-kit = { version = "=0.3.2", default-features = false, features = ["std", "objc2-app-kit", "objc2-core-foundation", "WKWebView", "WKWebViewConfiguration", "WKPreferences"] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "objc2-quartz-core", "NSAccessibility", "NSAccessibilityConstants", "NSApplication", "NSColor", "NSEvent", "NSGraphics", "NSMenu", "NSMenuItem", "NSPanel", "NSResponder", "NSScreen", "NSView", "NSWindow", "NSWorkspace"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "NSArray", "NSGeometry", "NSNotification", "NSObject", "NSString"] }
+objc2-quartz-core = { version = "=0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "objc2-core-graphics", "CALayer", "CATextLayer", "CATransaction"] }
+objc2-core-foundation = { version = "=0.3.2", default-features = false, features = ["std", "objc2", "CFCGTypes", "CFData"] }
+objc2-core-graphics = { version = "=0.3.2", default-features = false, features = ["std", "CGColor", "CGColorSpace", "CGDataProvider", "CGImage"] }

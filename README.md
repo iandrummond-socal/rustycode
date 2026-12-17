@@ -17,6 +17,15 @@ RustyCode shows OpenCode's own interface in the Mac's built-in web view, inside 
 - **Subscription usage:** the Context pane starts with how much of your OpenAI (Codex) and OpenCode Go limits are used, as bars with reset times (needs Codex installed and an OpenCode sign-in; folds away with the arrow, and shows when it was last updated).
 - **Context pane opens by itself:** after you send the first message of a new session, the Context pane opens on its own. Close it and it stays closed for follow-ups. It is never wider than 28% of the window.
 - **Side panel buttons work everywhere:** the context ring, session details and toggle review buttons open the right panel on every session; the side panel now stays open across sessions by default (Settings → General turns that off).
+- **Desktop pet (new in 0.1.13; off by default):** Ember, a small rust-orange robot, floats above your other apps while RustyCode runs, on every Space and over full-screen apps.
+  It idles, works while a session runs, waits with a badge when a session needs you (`?` for a question, `!` for a permission request, a number when more than one needs you), droops when a job fails, and hops once when the last job finishes.
+  Clicking it brings RustyCode forward on the session that needs you (or, when none does, the oldest running one); it never approves, answers or dismisses anything.
+  Turn it on in **View → Desktop Pet**: Pet shows the robot, Compact shows a small status pill instead, Off removes it.
+  Drag it anywhere and it keeps that spot; right-click it for its own menu.
+  Closing the window keeps it, and quitting RustyCode removes it.
+  While it is on, it reads session state from your OpenCode service the way the Inbox sidebar does, and talks to nothing new.
+  macOS only, like the rest of the app.
+  The robot is original art drawn for RustyCode (`scripts/make-pet.swift`) and is MIT licensed like the rest of this repository.
 - A native menu bar, a window that remembers its size and place, notifications, drag-and-drop of files from Finder, and links that open in your browser.
 - Closing the window hides it (the Dock icon reopens it), and the background service keeps running unless you turn that off.
 - Release builds carry OpenCode's command-line tool inside the app, so nothing else needs installing.

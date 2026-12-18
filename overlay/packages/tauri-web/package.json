@@ -10,7 +10,11 @@
   },
   "devDependencies": {
     "@opencode/app": "workspace:*",
+    "@opencode/client": "workspace:*",
     "@opencode/desktop": "workspace:*",
+    "@opencode/plugin": "workspace:*",
+    "@opencode/schema": "workspace:*",
+    "@opencode/ui": "workspace:*",
     "@tauri-apps/api": "2.13.0",
     "@types/bun": "catalog:",
     "@types/node": "catalog:",

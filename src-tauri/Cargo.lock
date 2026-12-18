@@ -3360,7 +3360,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rustycode"
-version = "0.1.13"
+version = "0.1.15"
 dependencies = [
  "base64 0.23.1",
  "dirs 6.0.0",

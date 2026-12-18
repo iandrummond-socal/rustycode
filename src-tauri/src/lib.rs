@@ -4,9 +4,9 @@ pub mod events;
 pub mod handlers;
 pub mod menu;
 pub mod migrate;
-// The desktop pet draws with AppKit, so it exists only on macOS; other targets build without it.
+// The desktop Buddy draws with AppKit, so it exists only on macOS; other targets build without it.
 #[cfg(target_os = "macos")]
-pub mod pet;
+pub mod buddy;
 pub mod rpc;
 pub mod service;
 pub mod settings;
@@ -61,7 +61,7 @@ fn lifecycle(app: &tauri::AppHandle, event: tauri::RunEvent) {
             api.prevent_close();
             if let Some(w) = app.get_webview_window("main") {
                 // Hiding a full-screen window leaves an empty black Space, so leave full screen first. The
-                // delayed hide is dropped if the window is opened again meanwhile (Dock, second launch, pet).
+                // delayed hide is dropped if the window is opened again meanwhile (Dock, second launch, Buddy).
                 if w.is_fullscreen().unwrap_or(false) {
                     let _ = w.set_fullscreen(false);
                     window::set_delayed_hide(tauri::async_runtime::spawn(async move {
@@ -77,9 +77,9 @@ fn lifecycle(app: &tauri::AppHandle, event: tauri::RunEvent) {
         tauri::RunEvent::Reopen { .. } => window::open_main(app),
         tauri::RunEvent::ExitRequested { api, .. } => {
             QUITTING.store(true, SeqCst);
-            // Quitting removes the pet at once, even when the quit then waits for the service to stop.
+            // Quitting removes the Buddy at once, even when the quit then waits for the service to stop.
             #[cfg(target_os = "macos")]
-            pet::shutdown(app);
+            buddy::shutdown(app);
             let state = app.state::<state::AppState>();
             let keep = state.settings.get_bool("keepServiceRunning", true);
             // Only a service this app connected to is ours to stop; one that belongs to another app is left alone.
@@ -127,13 +127,13 @@ pub fn run() {
         spike::spike_scratch_dir,
         spike::spike_report,
         #[cfg(target_os = "macos")]
-        pet::pet_snapshot,
+        buddy::buddy_snapshot,
         #[cfg(target_os = "macos")]
-        pet::pet_mode,
+        buddy::buddy_mode,
         #[cfg(target_os = "macos")]
-        pet::probe::pet_probe_tick
+        buddy::probe::buddy_probe_tick
     ]);
-    // The pet's two commands are not upstream RPC tags, so rpc.rs's HANDLED and STUBBED lists stay as they are.
+    // The Buddy's commands are not upstream RPC tags, so rpc.rs's HANDLED and STUBBED lists stay as they are.
     #[cfg(not(debug_assertions))]
     let builder = builder.invoke_handler(tauri::generate_handler![
         rpc::desktop_rpc,
@@ -141,9 +141,9 @@ pub fn run() {
         usage::usage_openai,
         usage::usage_go,
         #[cfg(target_os = "macos")]
-        pet::pet_snapshot,
+        buddy::buddy_snapshot,
         #[cfg(target_os = "macos")]
-        pet::pet_mode
+        buddy::buddy_mode
     ]);
 
     builder
@@ -163,27 +163,27 @@ pub fn run() {
             }
             let store = storage::Store::open(&data.join("desktop.sqlite"))?;
             let settings = settings::Settings::load(&config.join("settings.json"));
-            // The pet's state goes in before the menu, which keeps its mode ticks there.
+            // The Buddy's state goes in before the menu, which keeps its mode ticks there.
             #[cfg(target_os = "macos")]
-            let pet_mode = pet::saved_mode(&settings);
+            let buddy_mode = buddy::saved_mode(&settings);
             app.manage(state::AppState::new(store, settings));
             #[cfg(target_os = "macos")]
-            app.manage(pet::PetState::new(pet_mode));
+            app.manage(buddy::BuddyState::new(buddy_mode));
             app.set_menu(menu::build(app.handle())?)?;
             let main = window::create_main(app.handle())?;
             window::attach_window_events(&main);
             // The debug-only probe and placeholder, each off unless its environment variable is set. The demo
-            // owns the panel when it runs, and the real pet then stays off (pet::demo_running).
+            // owns the panel when it runs, and the real Buddy then stays off (buddy::demo_running).
             #[cfg(all(debug_assertions, target_os = "macos"))]
             {
-                pet::probe::start(&main);
-                pet::demo::start(app.handle());
-                pet::toggles::start(app.handle());
+                buddy::probe::start(&main);
+                buddy::demo::start(app.handle());
+                buddy::toggles::start(app.handle());
             }
-            // The desktop pet, from the saved mode (Off by default). Keeping the hidden page awake needs nothing:
+            // The desktop Buddy, from the saved mode (Off by default). Keeping the hidden page awake needs nothing:
             // checkpoint 1 chose the `default` mode (D33).
             #[cfg(target_os = "macos")]
-            pet::start(app.handle());
+            buddy::start(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!())

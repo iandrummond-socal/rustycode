@@ -1,0 +1,9 @@
+{
+  "name": "rustycode-delegation-plugin",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/index.ts"
+  }
+}

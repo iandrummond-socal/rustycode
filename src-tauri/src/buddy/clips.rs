@@ -1,5 +1,5 @@
-//! The pet's art: the embedded "Ember" atlas, the clip table and frame timing (DESIGN CONTRACTS, "Clips").
-//! The atlas is drawn by `scripts/make-pet.swift`; rerun it rather than editing the PNG by hand.
+//! The Buddy's art: the embedded atlas, the clip table and frame timing (DESIGN CONTRACTS, "Clips").
+//! The atlas is drawn by the script in `scripts/`; rerun it rather than editing the PNG by hand.
 
 use std::time::Duration;
 
@@ -14,8 +14,8 @@ pub const ROWS: u32 = 5;
 /// Where the robot's feet sit, from a cell's top left, so every frame lines up when it changes.
 pub const FOOT_ANCHOR: (u32, u32) = (64, 116);
 
-/// The atlas PNG, compiled in so the pet never reads a file at run time.
-pub static ATLAS_PNG: &[u8] = include_bytes!("../../assets/pet/ember.png");
+/// The atlas PNG, compiled in so the Buddy never reads a file at run time.
+pub static ATLAS_PNG: &[u8] = include_bytes!("../../assets/buddy/buddy.png");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Clip {

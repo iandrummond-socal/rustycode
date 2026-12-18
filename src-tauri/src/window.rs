@@ -15,7 +15,7 @@ document.addEventListener("DOMContentLoaded", () => {
 })
 "#;
 
-/// The two delayed actions that can fight a window the user (or the desktop pet) just opened or closed: the
+/// The two delayed actions that can fight a window the user (or the desktop Buddy) just opened or closed: the
 /// launch safety net that shows a still-hidden window after 10 s, and the hide that follows leaving full screen.
 static SAFETY_NET: Mutex<Option<tauri::async_runtime::JoinHandle<()>>> = Mutex::new(None);
 static DELAYED_HIDE: Mutex<Option<tauri::async_runtime::JoinHandle<()>>> = Mutex::new(None);
@@ -46,7 +46,7 @@ pub fn cancel_delayed() {
 }
 
 /// Shows, unminimises and focuses the main window. The one road for every "bring RustyCode back" (Dock
-/// click, second launch, desktop pet), so none of them can be undone by a delayed hide or the safety net.
+/// click, second launch, desktop Buddy), so none of them can be undone by a delayed hide or the safety net.
 pub fn open_main(app: &AppHandle) {
     cancel_delayed();
     if let Some(w) = app.get_webview_window("main") {
@@ -59,10 +59,10 @@ pub fn open_main(app: &AppHandle) {
 fn preload(bootstrap: &str) -> String {
     #[allow(unused_mut)]
     let mut script = include_str!("preload.js").replace("__BOOTSTRAP__", bootstrap);
-    // The pet's hidden-page probe ticks from the page once a second (pet/probe.rs); debug builds only.
+    // The Buddy's hidden-page probe ticks from the page once a second (buddy/probe.rs); debug builds only.
     #[cfg(all(debug_assertions, target_os = "macos"))]
-    if crate::pet::probe::mode().is_some() {
-        script += crate::pet::probe::PAGE_SCRIPT;
+    if crate::buddy::probe::mode().is_some() {
+        script += crate::buddy::probe::PAGE_SCRIPT;
     }
     #[cfg(debug_assertions)]
     if std::env::var("OPENCODE_TAURI_SELFTEST").as_deref() == Ok("1") {
@@ -108,12 +108,12 @@ pub fn create_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
             }
             tauri::webview::NewWindowResponse::Deny
         })
-        // A launch, a reload or Tauri's own reload after a web process crash: the desktop pet drops what the
+        // A launch, a reload or Tauri's own reload after a web process crash: the desktop Buddy drops what the
         // old page told it, so it never keeps a stale pose. Tauri's crash reload is left in place.
         .on_page_load(move |_window, payload| {
             if payload.event() == PageLoadEvent::Started {
                 #[cfg(target_os = "macos")]
-                crate::pet::page_started(&load_app);
+                crate::buddy::page_started(&load_app);
                 #[cfg(not(target_os = "macos"))]
                 let _ = &load_app;
             }
@@ -128,10 +128,10 @@ pub fn create_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
             app.state::<crate::state::AppState>().settings.get_f64("trafficLightY", 14.0),
         ));
 
-    // The pet probe's `create` mode: the page is never throttled, set before the web view exists because
+    // The Buddy probe's `create` mode: the page is never throttled, set before the web view exists because
     // WebKit reads it only then.
     #[cfg(all(debug_assertions, target_os = "macos"))]
-    let builder = if crate::pet::probe::mode() == Some(crate::pet::probe::ProbeMode::Create) {
+    let builder = if crate::buddy::probe::mode() == Some(crate::buddy::probe::ProbeMode::Create) {
         builder.background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
     } else {
         builder

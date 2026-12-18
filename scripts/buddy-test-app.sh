@@ -1,33 +1,33 @@
 #!/usr/bin/env bash
-# Builds and runs "RustyCode Pet Test", an isolated copy of RustyCode for the desktop pet's live checks
-# (plans/rustycode-desktop-pet.md, Task 1.2). The user's daily RustyCode and its OpenCode service must never be
+# Builds and runs "RustyCode Buddy Test", an isolated copy of RustyCode for the desktop buddy's live checks
+# (plans/rustycode-desktop-buddy.md, Task 1.2). The user's daily RustyCode and its OpenCode service must never be
 # connected to, restarted, quit or written to, so every step here fails closed:
-#   - its own identifier (dev.iandrummond.rustycode.pettest): its own single-instance lock, app data and WebKit storage;
-#   - its own OpenCode service, on its own port, under four XDG folders in /private/tmp/rustycode-pet-test;
+#   - its own identifier (dev.iandrummond.rustycode.buddytest): its own single-instance lock, app data and WebKit storage;
+#   - its own OpenCode service, on its own port, under four XDG folders in /private/tmp/rustycode-buddy-test;
 #   - the login shell is checked before launch, because the app drops XDG_STATE_HOME when the shell fails, and would
 #     then find the daily service (src-tauri/src/service/shell_env.rs);
 #   - after launch the test registration must exist and differ from the daily one in URL and process id, or it stops;
 #   - stop ends only the process ids this script recorded. It never runs any `opencode service` command.
 #
 # Usage:
-#   bash scripts/pet-test-app.sh build                build the test bundle (run build-web.sh first; this does not)
-#   bash scripts/pet-test-app.sh start [KEY=VALUE..]  start the fake model and the test app
-#   bash scripts/pet-test-app.sh stop [clean]         stop what start recorded; "clean" also deletes the test data
-#   bash scripts/pet-test-app.sh status               show what runs, the daily app and service, and the log paths
+#   bash scripts/buddy-test-app.sh build                build the test bundle (run build-web.sh first; this does not)
+#   bash scripts/buddy-test-app.sh start [KEY=VALUE..]  start the fake model and the test app
+#   bash scripts/buddy-test-app.sh stop [clean]         stop what start recorded; "clean" also deletes the test data
+#   bash scripts/buddy-test-app.sh status               show what runs, the daily app and service, and the log paths
 #
-# Environment passed to the test app: every RUSTYCODE_PET_* variable, RUST_LOG and RUST_BACKTRACE from the caller,
+# Environment passed to the test app: every RUSTYCODE_BUDDY_* variable, RUST_LOG and RUST_BACKTRACE from the caller,
 # plus any KEY=VALUE given after start, e.g.
-#   RUSTYCODE_PET_DEMO=1 bash scripts/pet-test-app.sh start
-#   bash scripts/pet-test-app.sh start RUSTYCODE_PET_PROBE=live RUST_LOG=debug
-# Ports: PET_FAKE_PORT (default 47831) for the fake model, PET_SERVICE_PORT (default 47832) for the test service.
+#   RUSTYCODE_BUDDY_DEMO=1 bash scripts/buddy-test-app.sh start
+#   bash scripts/buddy-test-app.sh start RUSTYCODE_BUDDY_PROBE=live RUST_LOG=debug
+# Ports: BUDDY_FAKE_PORT (default 47831) for the fake model, BUDDY_SERVICE_PORT (default 47832) for the test service.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-NAME="RustyCode Pet Test"
-IDENT="dev.iandrummond.rustycode.pettest"
+NAME="RustyCode Buddy Test"
+IDENT="dev.iandrummond.rustycode.buddytest"
 DAILY_IDENT="dev.iandrummond.rustycode"
-BIN_NAME="rustycode-pettest"
-TEST_ROOT="/private/tmp/rustycode-pet-test"
+BIN_NAME="rustycode-buddytest"
+TEST_ROOT="/private/tmp/rustycode-buddy-test"
 XDG_ROOT="$TEST_ROOT/xdg"
 T_STATE="$XDG_ROOT/state"
 T_DATA="$XDG_ROOT/data"
@@ -40,12 +40,12 @@ TEST_REG="$T_STATE/opencode/service.json"
 DAILY_REG="$HOME/.local/state/opencode/service.json"
 APP_SUPPORT="$HOME/Library/Application Support/$IDENT"
 APP_LOG_DIR="$HOME/Library/Logs/$IDENT"
-FAKE_PORT="${PET_FAKE_PORT:-47831}"
-SERVICE_PORT="${PET_SERVICE_PORT:-47832}"
+FAKE_PORT="${BUDDY_FAKE_PORT:-47831}"
+SERVICE_PORT="${BUDDY_SERVICE_PORT:-47832}"
 SHELL_LIMIT_TENTHS=30 # the app gives the login shell 5 s; this check wants it well inside that
 
-say() { printf 'pet-test: %s\n' "$*"; }
-die() { printf 'pet-test: REFUSED: %s\n' "$*" >&2; exit 1; }
+say() { printf 'buddy-test: %s\n' "$*"; }
+die() { printf 'buddy-test: REFUSED: %s\n' "$*" >&2; exit 1; }
 
 [ "$(uname -s)" = "Darwin" ] || die "macOS only"
 
@@ -74,7 +74,7 @@ daily_snapshot() { # prints "app=<pids> service_pid=<pid> service_url=<url>"
 
 executable() { # the bundle's executable, read from its Info.plist, after checking it is the test identifier
   local plist="$APP/Contents/Info.plist" id exe
-  [ -f "$plist" ] || die "no test bundle at $APP; run: bash scripts/pet-test-app.sh build"
+  [ -f "$plist" ] || die "no test bundle at $APP; run: bash scripts/buddy-test-app.sh build"
   id="$(plutil -extract CFBundleIdentifier raw -o - "$plist")"
   [ "$id" = "$IDENT" ] || die "bundle identifier is '$id', expected $IDENT"
   exe="$(plutil -extract CFBundleExecutable raw -o - "$plist")"
@@ -87,7 +87,7 @@ executable() { # the bundle's executable, read from its Info.plist, after checki
 cmd_build() {
   [ -f "$ROOT/dist/renderer/index.html" ] || die "dist/renderer is missing; run bash scripts/build-web.sh first"
   mkdir -p "$TEST_ROOT"
-  local conf="$TEST_ROOT/tauri.pettest.conf.json"
+  local conf="$TEST_ROOT/tauri.buddytest.conf.json"
   printf '{"productName":"%s","mainBinaryName":"%s","identifier":"%s"}\n' "$NAME" "$BIN_NAME" "$IDENT" >"$conf"
   bash "$ROOT/scripts/tauri.sh" build --debug --bundles app --config "$conf"
   executable >/dev/null
@@ -110,7 +110,7 @@ build_env() {
   local var
   while IFS= read -r var; do
     APP_ENV+=("$var=${!var}")
-  done < <(compgen -e | grep -E '^(RUSTYCODE_PET_[A-Z0-9_]*|RUST_LOG|RUST_BACKTRACE)$' || true)
+  done < <(compgen -e | grep -E '^(RUSTYCODE_BUDDY_[A-Z0-9_]*|RUST_LOG|RUST_BACKTRACE)$' || true)
   local kv key
   for kv in "$@"; do
     [[ "$kv" == *=* ]] || die "start takes KEY=VALUE arguments, got '$kv'"
@@ -173,21 +173,28 @@ write_configs() {
   "env": { "OPENCODE_DISABLE_MODELS_FETCH": "1", "OPENCODE_DISABLE_FREE_MODELS": "1" }
 }
 EOF
-  # The fake model is the only usable provider; shell commands ask, so pet:approval waits on the user.
+  # The fake model is the only usable provider, under two model IDs so a real model switch can be checked; shell
+  # commands ask, so buddy:approval waits on the user.
   # Code Mode is denied so tools are offered directly, the way the fake model calls them.
   cat >"$T_CONFIG/opencode/opencode.json" <<EOF
 {
   "\$schema": "https://opencode.ai/config.json",
-  "model": "pet/fake",
+  "model": "buddy/fake",
   "providers": {
-    "pet": {
-      "name": "Pet fake model",
+    "buddy": {
+      "name": "Buddy fake model",
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": { "baseURL": "http://127.0.0.1:$FAKE_PORT/v1", "apiKey": "unused-local-fake" },
       "models": {
         "fake": {
-          "name": "Pet fake (scripted)",
-          "modelID": "pet-fake",
+          "name": "Buddy fake (scripted)",
+          "modelID": "buddy-fake",
+          "capabilities": { "tools": true, "input": ["text"], "output": ["text"] },
+          "limit": { "context": 32768, "output": 8192 }
+        },
+        "fake-2": {
+          "name": "Buddy fake 2 (scripted)",
+          "modelID": "buddy-fake-2",
           "capabilities": { "tools": true, "input": ["text"], "output": ["text"] },
           "limit": { "context": 32768, "output": 8192 }
         }
@@ -196,7 +203,7 @@ EOF
   },
   "policies": [
     { "action": "provider.use", "resource": "*", "effect": "deny" },
-    { "action": "provider.use", "resource": "pet", "effect": "allow" }
+    { "action": "provider.use", "resource": "buddy", "effect": "allow" }
   ],
   "permissions": [
     { "action": "execute", "resource": "*", "effect": "deny" },
@@ -214,12 +221,12 @@ EOF
 start_fake_model() {
   local pid i
   pid="$(read_pid fake)"
-  if alive "$pid" && [[ "$(cmd_of "$pid")" == *pet-fake-model.ts* ]]; then
+  if alive "$pid" && [[ "$(cmd_of "$pid")" == *buddy-fake-model.ts* ]]; then
     say "fake model already running (pid $pid)"
     return
   fi
-  port_busy "$FAKE_PORT" && die "port $FAKE_PORT is in use; set PET_FAKE_PORT"
-  nohup bun "$ROOT/scripts/pet-fake-model.ts" --port "$FAKE_PORT" >>"$RUN/fake-model.log" 2>&1 </dev/null &
+  port_busy "$FAKE_PORT" && die "port $FAKE_PORT is in use; set BUDDY_FAKE_PORT"
+  nohup bun "$ROOT/scripts/buddy-fake-model.ts" --port "$FAKE_PORT" >>"$RUN/fake-model.log" 2>&1 </dev/null &
   pid=$!
   echo "$pid" >"$(pidfile fake)"
   for ((i = 0; i < 50; i++)); do
@@ -246,7 +253,7 @@ cmd_start() {
   alive "$pid" && die "the test app is already running (pid $pid); stop it first"
   pgrep -f "$APP/Contents/MacOS/" >/dev/null 2>&1 && die "a test app this script did not record is running; quit it by hand"
   [ -e "$TEST_REG" ] && { alive "$(reg_field "$TEST_REG" pid || true)" && die "a test service is still running; run stop first"; rm -f "$TEST_REG"; }
-  port_busy "$SERVICE_PORT" && die "port $SERVICE_PORT is in use; set PET_SERVICE_PORT"
+  port_busy "$SERVICE_PORT" && die "port $SERVICE_PORT is in use; set BUDDY_SERVICE_PORT"
   daily_url="$(reg_field "$DAILY_REG" url || true)"
   daily_pid="$(reg_field "$DAILY_REG" pid || true)"
   case "$daily_url" in *":$SERVICE_PORT"|*":$SERVICE_PORT/"*) die "the daily service uses port $SERVICE_PORT" ;; esac
@@ -287,7 +294,7 @@ cmd_start() {
   say "test service $test_url (pid $test_pid), daily $daily_url (pid ${daily_pid:-none}): separate"
   say "app stdout and stderr: $RUN/app.log"
   say "app debug log (tauri-plugin-log): $APP_LOG_DIR/$NAME.log"
-  say "fake model log: $RUN/fake-model.log; try a prompt such as pet:help"
+  say "fake model log: $RUN/fake-model.log; try a prompt such as buddy:help"
   say "test project folder: $PROJECT"
 }
 
@@ -326,7 +333,7 @@ cmd_stop() {
     fi
     stop_pid "test service" "$p" "serve"
   done
-  stop_pid "fake model" "$(read_pid fake)" "pet-fake-model.ts"
+  stop_pid "fake model" "$(read_pid fake)" "buddy-fake-model.ts"
   local label
   for label in app service fake; do
     alive "$(read_pid "$label")" || rm -f "$(pidfile "$label")"
@@ -336,7 +343,7 @@ cmd_stop() {
       die "a test process still runs; not cleaning"
     fi
     # Only folders named for the test identifier, and the test root. Never the daily identifier's.
-    [ "$IDENT" != "$DAILY_IDENT" ] && [[ "$IDENT" == *.pettest ]] || die "identifier guard failed"
+    [ "$IDENT" != "$DAILY_IDENT" ] && [[ "$IDENT" == *.buddytest ]] || die "identifier guard failed"
     local d
     for d in "$HOME/Library/Application Support/$IDENT" "$HOME/Library/Caches/$IDENT" "$HOME/Library/WebKit/$IDENT" \
       "$HOME/Library/HTTPStorages/$IDENT" "$HOME/Library/Logs/$IDENT" "$HOME/Library/Saved Application State/$IDENT.savedState" \

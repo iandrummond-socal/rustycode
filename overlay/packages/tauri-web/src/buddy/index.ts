@@ -1,9 +1,9 @@
-// The desktop pet's feed (a RustyCode addition): a component that renders nothing and tells Rust, through the
-// pet_snapshot command, what every root session is doing. It reads the same session inbox the Inbox sidebar reads, so
+// The desktop buddy's feed (a RustyCode addition): a component that renders nothing and tells Rust, through the
+// buddy_snapshot command, what every root session is doing. It reads the same session inbox the Inbox sidebar reads, so
 // auto-approve rules, read state and sub-agent roll-up stay upstream's. Rust only ever sees random tokens and states:
-// no title, id, path or server address leaves the page. A pet click comes back as `pet-open` and opens that session the
+// no title, id, path or server address leaves the page. A buddy click comes back as `buddy-open` and opens that session the
 // way OpenCode's own notifications do. Nothing here answers, approves or dismisses anything.
-// vite.config.ts mounts <PetFeed /> in MainShell; every rule it applies lives in rules.ts.
+// vite.config.ts mounts <BuddyFeed /> in MainShell; every rule it applies lives in rules.ts.
 import { invoke } from "@tauri-apps/api/core"
 import { emit, type UnlistenFn } from "@tauri-apps/api/event"
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow"
@@ -26,7 +26,7 @@ import {
   randomId,
   type ExecutionKind,
   type FeedEntry,
-  type PetMode,
+  type BuddyMode,
 } from "./rules"
 
 // Registers a listener on this window only (Rust sends with emit_to("main")). A listener that finishes registering
@@ -72,7 +72,7 @@ function startFeed() {
   const global = useGlobal()
   const servers = useServers()
   const tabs = useTabs()
-  // Without the archived list: the pet speaks for what is live, as Home does.
+  // Without the archived list: the buddy speaks for what is live, as Home does.
   const inbox = createSessionInbox()
   const focused = createFocus()
 
@@ -191,8 +191,8 @@ function startFeed() {
       return () => clearTimeout(timer)
     },
     build: () => buildSessions(view.entries, view.ready, finishes, tokens),
-    send: (snapshot) => invoke("pet_snapshot", { snapshot }),
-    failed: () => console.warn("[pet] could not send the pet's state"),
+    send: (snapshot) => invoke("buddy_snapshot", { snapshot }),
+    failed: () => console.warn("[buddy] could not send the buddy's state"),
   })
   onCleanup(() => sender.dispose())
 
@@ -217,11 +217,11 @@ function startFeed() {
     untrack(() => sender.request())
   })
 
-  // A click on the pet. Another feed's token, or a row no longer listed, opens nothing here; Rust has already shown
+  // A click on the buddy. Another feed's token, or a row no longer listed, opens nothing here; Rust has already shown
   // the window. Opening goes through OpenCode's own notification path, which works in every sidebar layout. The
   // outcome goes back as one fixed word, never the token or the session: debug builds log it, release builds ignore it.
-  const report = (outcome: "opened" | "other-feed" | "unknown-token") => void emit("pet-open-result", { outcome }).catch(() => undefined)
-  void listenHere<{ feed?: string; token?: string }>("pet-open", (payload) => {
+  const report = (outcome: "opened" | "other-feed" | "unknown-token") => void emit("buddy-open-result", { outcome }).catch(() => undefined)
+  void listenHere<{ feed?: string; token?: string }>("buddy-open", (payload) => {
     if (payload?.feed !== feed || typeof payload.token !== "string") return report("other-feed")
     const key = tokens.key(payload.token)
     const entry = key === undefined ? undefined : untrack(() => inbox.byKey().get(key))
@@ -231,19 +231,19 @@ function startFeed() {
   })
 }
 
-/** Mounted once in MainShell. Runs the feed only while the pet is on, so Off leaves no subscription behind. */
-export function PetFeed() {
-  const [mode, setMode] = createSignal<PetMode>("off")
+/** Mounted once in MainShell. Runs the feed only while the buddy is on, so Off leaves no subscription behind. */
+export function BuddyFeed() {
+  const [mode, setMode] = createSignal<BuddyMode>("off")
   let heard = false
 
   // The listener goes first and the question second, so a change in between is not lost; a change heard before the
   // answer is newer than it. A build without the command (not macOS) stays off quietly.
-  void listenHere<{ mode?: unknown }>("pet-mode", (payload) => {
+  void listenHere<{ mode?: unknown }>("buddy-mode", (payload) => {
     heard = true
     setMode(parseMode(payload?.mode))
   }).then((live) => {
     if (!live) return
-    invoke<string>("pet_mode").then(
+    invoke<string>("buddy_mode").then(
       (value) => {
         if (!heard) setMode(parseMode(value))
       },
@@ -252,7 +252,7 @@ export function PetFeed() {
   })
 
   const on = createMemo(() => mode() !== "off")
-  // Switching Compact and Pet keeps the feed; Off disposes every effect and subscription inside it.
+  // Switching Compact and Buddy keeps the feed; Off disposes every effect and subscription inside it.
   createMemo(() => {
     if (on()) startFeed()
   })

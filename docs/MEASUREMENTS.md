@@ -26,7 +26,7 @@ The table above times the first window, which looks the same whether the app has
 
 Proof the bundled CLI is used (2 Dec 2026): with the shared service stopped, RustyCode started it from `RustyCode.app/Contents/MacOS/opencode-cli serve --service`, and the window was usable in 1193 ms including that cold start.
 
-## Desktop pet, idle cost (15 Dec 2026)
+## Buddy, idle cost (15 Dec 2026)
 Debug build of the test app, macOS 27.3, main window hidden, no jobs running, display on, one 10-minute run per mode.
 CPU is CPU time over wall time, as a share of one core, summed over the app and its three WebKit helpers.
 
@@ -34,10 +34,10 @@ CPU is CPU time over wall time, as a share of one core, summed over the app and 
 |---|---|---|---|---|
 | Off | 0.78 % | 237 | 35 MB | 370 falling to 326 MB |
 | Compact | 0.51 % | 10 | 35 MB | 326 to 329 MB |
-| Pet | 0.98 % | 48 | 35 MB | 330 MB |
+| Buddy | 0.98 % | 48 | 35 MB | 330 MB |
 
-Pet costs 0.20 points more than Off, under the 1-point target.
+Buddy costs 0.20 points more than Off, under the 1-point target.
 Compact measured below Off, so run-to-run noise is at least 0.3 points: the Off run came first, while the app was still settling.
 Not measured: a release build, more than one run per mode, the window server's own drawing cost.
 
-100 mode switches (`RUSTYCODE_PET_TOGGLES=100`, debug build): 3 app windows before and after, and no timer left at any of the 50 Off steps.
+100 mode switches (`RUSTYCODE_BUDDY_TOGGLES=100`, debug build): 3 app windows before and after, and no timer left at any of the 50 Off steps.

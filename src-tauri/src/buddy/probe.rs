@@ -1,13 +1,13 @@
 //! Debug-only probe for gate 8 of Checkpoint 1: does the main page keep running while its window is hidden?
 //!
-//! `RUSTYCODE_PET_PROBE` picks how the page is kept awake:
+//! `RUSTYCODE_BUDDY_PROBE` picks how the page is kept awake:
 //! - `default`: untouched, today's behaviour.
 //! - `live`: `WKPreferences.inactiveSchedulingPolicy` set to none on the live page (macOS 14+). With
-//!   `RUSTYCODE_PET_PROBE_RESTORE_SECS=N` the old value is put back after N seconds, to show that switching it
+//!   `RUSTYCODE_BUDDY_PROBE_RESTORE_SECS=N` the old value is put back after N seconds, to show that switching it
 //!   off restores the old behaviour.
 //! - `create`: Tauri's `background_throttling(Disabled)` when the window is made (see `window.rs`).
 //!
-//! In every mode the page calls `pet_probe_tick` once a second (the script is appended in `window.rs`), and Rust
+//! In every mode the page calls `buddy_probe_tick` once a second (the script is appended in `window.rs`), and Rust
 //! logs any gap over 2 seconds, plus a watchdog line when no tick has arrived for over 2 seconds.
 
 use std::sync::atomic::{AtomicIsize, Ordering};
@@ -39,7 +39,7 @@ pub fn parse(text: &str) -> Option<ProbeMode> {
 
 /// The probe mode from the environment, or None when the probe is off or the value is unknown.
 pub fn mode() -> Option<ProbeMode> {
-    std::env::var("RUSTYCODE_PET_PROBE").ok().and_then(|v| parse(&v))
+    std::env::var("RUSTYCODE_BUDDY_PROBE").ok().and_then(|v| parse(&v))
 }
 
 /// The page script that ticks once a second. Errors are dropped: a missing tick is itself the measurement.
@@ -47,7 +47,7 @@ pub const PAGE_SCRIPT: &str = r#"
 ;(() => {
   setInterval(() => {
     const t = window.__TAURI_INTERNALS__
-    if (t) t.invoke("pet_probe_tick").catch(() => {})
+    if (t) t.invoke("buddy_probe_tick").catch(() => {})
   }, 1000)
 })()
 "#;
@@ -99,9 +99,9 @@ fn main_visible(window: &WebviewWindow) -> bool {
 }
 
 #[tauri::command]
-pub fn pet_probe_tick(window: WebviewWindow) -> Result<(), String> {
+pub fn buddy_probe_tick(window: WebviewWindow) -> Result<(), String> {
     if window.label() != "main" {
-        return Err("pet_probe_tick is only for the main window".into());
+        return Err("buddy_probe_tick is only for the main window".into());
     }
     let (gap, count, longest) = {
         let mut t = ticks();
@@ -109,11 +109,11 @@ pub fn pet_probe_tick(window: WebviewWindow) -> Result<(), String> {
         (gap, t.count, t.longest)
     };
     if let Some(gap) = gap {
-        log::warn!("pet probe: page timer gap of {} ms (main window visible: {})", gap.as_millis(), main_visible(&window));
+        log::warn!("buddy probe: page timer gap of {} ms (main window visible: {})", gap.as_millis(), main_visible(&window));
     }
     if count % HEARTBEAT_TICKS == 0 {
         log::info!(
-            "pet probe: {count} ticks, longest gap {} ms, main window visible: {}",
+            "buddy probe: {count} ticks, longest gap {} ms, main window visible: {}",
             longest.as_millis(),
             main_visible(&window)
         );
@@ -123,18 +123,18 @@ pub fn pet_probe_tick(window: WebviewWindow) -> Result<(), String> {
 
 /// Starts the probe for this window when the environment asks for it. Called once from `setup`.
 pub fn start(window: &WebviewWindow) {
-    let Ok(raw) = std::env::var("RUSTYCODE_PET_PROBE") else { return };
+    let Ok(raw) = std::env::var("RUSTYCODE_BUDDY_PROBE") else { return };
     let Some(mode) = parse(&raw) else {
-        log::warn!("pet probe: unknown mode; use default, live or create");
+        log::warn!("buddy probe: unknown mode; use default, live or create");
         return;
     };
-    log::info!("pet probe: mode {mode:?}");
+    log::info!("buddy probe: mode {mode:?}");
     match mode {
         ProbeMode::Default => {}
-        ProbeMode::Create => log::info!("pet probe: background throttling was disabled when the window was made"),
+        ProbeMode::Create => log::info!("buddy probe: background throttling was disabled when the window was made"),
         ProbeMode::Live => {
             set_live_policy(window, true);
-            let restore = std::env::var("RUSTYCODE_PET_PROBE_RESTORE_SECS").ok().and_then(|v| v.parse::<u64>().ok());
+            let restore = std::env::var("RUSTYCODE_BUDDY_PROBE_RESTORE_SECS").ok().and_then(|v| v.parse::<u64>().ok());
             if let Some(secs) = restore {
                 let w = window.clone();
                 tauri::async_runtime::spawn(async move {
@@ -154,7 +154,7 @@ pub fn start(window: &WebviewWindow) {
             }
             let quiet = ticks().silent_for(Instant::now());
             if let Some(quiet) = quiet {
-                log::warn!("pet probe: no tick for {} ms (main window visible: {})", quiet.as_millis(), main_visible(&w));
+                log::warn!("buddy probe: no tick for {} ms (main window visible: {})", quiet.as_millis(), main_visible(&w));
             }
         }
     });
@@ -185,7 +185,7 @@ fn set_live_policy(window: &WebviewWindow, on: bool) {
             // Read back through a fresh `configuration`: if WebKit ever copied the preferences instead of
             // sharing them, this line shows the old value and the probe's log tells the truth.
             let after = view.configuration().preferences().inactiveSchedulingPolicy();
-            log::info!("pet probe live: inactive scheduling policy {} -> {} (0 suspend, 1 throttle, 2 none)", before.0, after.0);
+            log::info!("buddy probe live: inactive scheduling policy {} -> {} (0 suspend, 1 throttle, 2 none)", before.0, after.0);
         }
     });
     if let Err(e) = result {
@@ -233,6 +233,6 @@ mod tests {
 
     #[test]
     fn the_page_script_calls_the_probe_command() {
-        assert!(PAGE_SCRIPT.contains(r#"invoke("pet_probe_tick")"#));
+        assert!(PAGE_SCRIPT.contains(r#"invoke("buddy_probe_tick")"#));
     }
 }

@@ -1,4 +1,4 @@
-//! Where the pet sits (settings keys `petScreen`, `petX`, `petY`). Pure maths over plain rectangles, so the
+//! Where the Buddy sits (settings keys `buddyScreen`, `buddyX`, `buddyY`; legacy `petScreen`, `petX`, `petY`). Pure maths over plain rectangles, so the
 //! rules for unplugged displays, odd saved values and screens left of or below the main one are tested
 //! without AppKit. The panel code turns `NSScreen`s into `Screen`s and applies the `Point` it gets back.
 
@@ -84,7 +84,7 @@ pub fn default_origin(area: Rect) -> Point {
 }
 
 /// The saved fractions for a panel at `origin` on a screen with usable `area`. The result is always within
-/// 0..1, so a pet dragged into the margin is saved at the margin's edge.
+/// 0..1, so a Buddy dragged into the margin is saved at the margin's edge.
 pub fn normalise(origin: Point, area: Rect) -> (f64, f64) {
     let axis = |value: f64, start: f64, length: f64, fallback: f64| {
         let (low, high) = travel(start, length);
@@ -98,7 +98,7 @@ pub fn normalise(origin: Point, area: Rect) -> (f64, f64) {
 }
 
 /// The point for saved fractions on a screen with usable `area`. Bad values (outside 0..1, NaN) are made
-/// safe here, so a hand-edited or corrupt setting can never put the pet off screen.
+/// safe here, so a hand-edited or corrupt setting can never put the Buddy off screen.
 pub fn denormalise(x: f64, y: f64, area: Rect) -> Point {
     let (x_low, x_high) = travel(area.x, area.width);
     let (y_low, y_high) = travel(area.y, area.height);
@@ -159,9 +159,9 @@ pub fn screen_for(origin: Point, screens: &[Screen]) -> Option<usize> {
     })
 }
 
-/// Where to put the pet at launch or after a display change: the saved screen if it is still connected,
+/// Where to put the Buddy at launch or after a display change: the saved screen if it is still connected,
 /// else the main one. Returns the screen's index and the panel's origin; `None` only with no screens.
-/// The caller must not save the result when the saved screen was missing, so replugging it returns the pet.
+/// The caller must not save the result when the saved screen was missing, so replugging it returns the Buddy.
 pub fn restore(saved: Option<&SavedSpot>, screens: &[Screen]) -> Option<(usize, Point)> {
     let index = choose_screen(screens, saved.and_then(|s| s.screen.as_deref()))?;
     let area = screens[index].area;
@@ -270,7 +270,7 @@ mod tests {
     }
 
     #[test]
-    fn a_smaller_screen_than_the_one_saved_on_keeps_the_pet_inside() {
+    fn a_smaller_screen_than_the_one_saved_on_keeps_the_buddy_inside() {
         let big = rect(0.0, 0.0, 3008.0, 1667.0);
         let small = rect(0.0, 0.0, 1280.0, 775.0);
         let spot = save(Point { x: 2800.0, y: 1500.0 }, &[screen("Studio Display", big, true)]).unwrap();
@@ -307,7 +307,7 @@ mod tests {
         let saved = save(Point { x: -1500.0, y: 0.0 }, &[external.clone(), laptop.clone()]).unwrap();
         assert_eq!(saved.screen.as_deref(), Some("LG UltraFine"));
 
-        // Unplugged: the pet goes to the laptop, inside it.
+        // Unplugged: the Buddy goes to the laptop, inside it.
         let (i, p) = restore(Some(&saved), std::slice::from_ref(&laptop)).unwrap();
         assert_eq!(i, 0);
         assert!(inside(p, LAPTOP), "{p:?}");

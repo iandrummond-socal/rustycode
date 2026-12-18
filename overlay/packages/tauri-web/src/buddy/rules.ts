@@ -1,13 +1,13 @@
-// The desktop pet's feed rules (a RustyCode addition): plain data in, plain data out, no Solid and no app imports, so
+// The desktop buddy's feed rules (a RustyCode addition): plain data in, plain data out, no Solid and no app imports, so
 // every rule is tested with `bun test`. index.ts wires these to the live session data and sends the result to Rust.
-// The shapes here are the page-to-Rust contract in src-tauri/src/pet/reduce.rs; fixtures/snapshot.json pins them.
+// The shapes here are the page-to-Rust contract in src-tauri/src/buddy/reduce.rs; fixtures/snapshot.json pins them.
 
 export type UpstreamStatus = "approval" | "input" | "working" | "failed" | "done" | "ready"
-export type PetState = "approval" | "input" | "working" | "idle"
+export type BuddyState = "approval" | "input" | "working" | "idle"
 export type Outcome = "succeeded" | "failed" | "interrupted"
-export type PetFinish = { seq: number; outcome: Outcome }
-export type PetSession = { token: string; state: PetState; since: number | null; finish: PetFinish | null }
-export type PetSnapshot = { feed: string; rev: number; ready: boolean; sessions: PetSession[] }
+export type BuddyFinish = { seq: number; outcome: Outcome }
+export type BuddySession = { token: string; state: BuddyState; since: number | null; finish: BuddyFinish | null }
+export type BuddySnapshot = { feed: string; rev: number; ready: boolean; sessions: BuddySession[] }
 export type ConnectionStatus = "connected" | "connecting" | "reconnecting" | "disconnected"
 
 /** One inbox row, reduced to what the rules read. `key` stays in the page; Rust only ever sees a token. */
@@ -25,7 +25,7 @@ export type FeedEntry = {
  * Upstream's `failed`, `done` and `ready` hang on read state and on session metadata that describes the previous run
  * for a moment after a new one ends, so all three read as idle; how a run ended comes from live events instead.
  */
-export function petState(status: UpstreamStatus): PetState {
+export function buddyState(status: UpstreamStatus): BuddyState {
   if (status === "approval" || status === "input" || status === "working") return status
   return "idle"
 }
@@ -53,7 +53,7 @@ export class Finishes {
     this.map.set(key, { server, seq: this.seq, outcome })
   }
 
-  get(key: string): PetFinish | undefined {
+  get(key: string): BuddyFinish | undefined {
     const found = this.map.get(key)
     return found && { seq: found.seq, outcome: found.outcome }
   }
@@ -157,7 +157,7 @@ export class Tokens {
   }
 }
 
-export type Built = { ready: boolean; sessions: PetSession[]; commit: () => void }
+export type Built = { ready: boolean; sessions: BuddySession[]; commit: () => void }
 
 /**
  * The sessions part of a snapshot. A finish goes out only once the session's family is idle. A finish the person is
@@ -167,12 +167,12 @@ export type Built = { ready: boolean; sessions: PetSession[]; commit: () => void
 export function buildSessions(entries: FeedEntry[], ready: boolean, finishes: Finishes, tokens: Tokens): Built {
   const seenOnScreen: string[] = []
   const listed = new Set<string>()
-  const sessions: PetSession[] = []
+  const sessions: BuddySession[] = []
 
   for (const entry of entries) {
     if (!shown(entry)) continue
     listed.add(entry.key)
-    const state = petState(entry.status)
+    const state = buddyState(entry.status)
     let finish = finishes.get(entry.key)
 
     if (finish && entry.onScreen) {
@@ -202,14 +202,14 @@ export function buildSessions(entries: FeedEntry[], ready: boolean, finishes: Fi
 }
 
 /** Equal apart from `feed` and `rev`, so sending it again would tell Rust nothing. */
-export function sameState(a: Pick<PetSnapshot, "ready" | "sessions"> | undefined, b: Pick<PetSnapshot, "ready" | "sessions">) {
+export function sameState(a: Pick<BuddySnapshot, "ready" | "sessions"> | undefined, b: Pick<BuddySnapshot, "ready" | "sessions">) {
   return !!a && a.ready === b.ready && JSON.stringify(a.sessions) === JSON.stringify(b.sessions)
 }
 
 type GateEntry = { connected: boolean; hydrated: boolean; read: number }
 
 /**
- * Which servers the pet may speak for. A server counts only while connected and once its list of running sessions has
+ * Which servers the buddy may speak for. A server counts only while connected and once its list of running sessions has
  * been read since it (re)connected; before that, its sessions can show a run that ended while it was away.
  */
 export class ServerGate {
@@ -279,11 +279,11 @@ export function createSender(options: {
   now: () => number
   wait: (ms: number, fn: () => void) => () => void
   build: () => Built
-  send: (snapshot: PetSnapshot) => Promise<unknown>
+  send: (snapshot: BuddySnapshot) => Promise<unknown>
   failed?: (error: unknown) => void
 }): Sender {
   let rev = 0
-  let last: Pick<PetSnapshot, "ready" | "sessions"> | undefined
+  let last: Pick<BuddySnapshot, "ready" | "sessions"> | undefined
   let lastAt = -Infinity
   let pending = false
   let inFlight = false
@@ -308,7 +308,7 @@ export function createSender(options: {
       return
     }
     rev += 1
-    const snapshot: PetSnapshot = { feed: options.feed, rev, ready: built.ready, sessions: built.sessions }
+    const snapshot: BuddySnapshot = { feed: options.feed, rev, ready: built.ready, sessions: built.sessions }
     lastAt = options.now()
     inFlight = true
     options.send(snapshot).then(
@@ -343,9 +343,9 @@ export function randomId() {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")
 }
 
-export type PetMode = "off" | "compact" | "pet"
+export type BuddyMode = "off" | "compact" | "buddy"
 
 /** Anything unexpected reads as off. */
-export function parseMode(value: unknown): PetMode {
-  return value === "compact" || value === "pet" ? value : "off"
+export function parseMode(value: unknown): BuddyMode {
+  return value === "compact" || value === "buddy" ? value : "off"
 }

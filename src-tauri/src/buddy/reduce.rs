@@ -1,4 +1,4 @@
-//! The pet's reducer (DESIGN CONTRACTS, "Reducer rules", in the plan): a full snapshot from the page plus a
+//! The Buddy's reducer (DESIGN CONTRACTS, "Reducer rules", in the plan): a full snapshot from the page plus a
 //! clock in, one `Presentation` out. Pure: time is always passed in and nothing here reads the clock, so every
 //! rule is testable without AppKit or a page.
 
@@ -69,7 +69,7 @@ pub struct Finish {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-pub struct PetSession {
+pub struct BuddySession {
     /// Random, minted by the feed. Never `InboxEntry.key`, so Rust never learns a session id or server URL.
     pub token: String,
     pub state: SessionState,
@@ -80,14 +80,14 @@ pub struct PetSession {
 
 /// One full snapshot from the page. A new `feed` resets the reducer; a `rev` that does not rise is ignored.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-pub struct PetSnapshot {
+pub struct BuddySnapshot {
     pub feed: String,
     pub rev: u64,
     pub ready: bool,
-    pub sessions: Vec<PetSession>,
+    pub sessions: Vec<BuddySession>,
 }
 
-impl PetSession {
+impl BuddySession {
     fn waiting(&self) -> bool {
         matches!(self.state, SessionState::Approval | SessionState::Input)
     }
@@ -105,7 +105,7 @@ impl PetSession {
 
 /// Oldest first: smallest `since`, with an unknown `since` after every known one, then smallest token so the
 /// order never depends on the page's row order.
-fn oldest_first(a: &PetSession, b: &PetSession) -> Ordering {
+fn oldest_first(a: &BuddySession, b: &BuddySession) -> Ordering {
     match (a.since, b.since) {
         (Some(x), Some(y)) => x.cmp(&y),
         (Some(_), None) => Ordering::Less,
@@ -115,7 +115,7 @@ fn oldest_first(a: &PetSession, b: &PetSession) -> Ordering {
     .then_with(|| a.token.cmp(&b.token))
 }
 
-fn oldest<'a>(sessions: impl Iterator<Item = &'a PetSession>) -> Option<&'a PetSession> {
+fn oldest<'a>(sessions: impl Iterator<Item = &'a BuddySession>) -> Option<&'a BuddySession> {
     sessions.min_by(|a, b| oldest_first(a, b))
 }
 
@@ -135,8 +135,8 @@ pub struct Reducer {
     /// The last accepted `rev` of that feed.
     rev: Option<u64>,
     /// The current snapshot's sessions, or `None` while not connected (no snapshot yet, or `ready: false`).
-    sessions: Option<Vec<PetSession>>,
-    /// The next ready snapshot only records the highest `seq`: finishes that happened before the pet was
+    sessions: Option<Vec<BuddySession>>,
+    /// The next ready snapshot only records the highest `seq`: finishes that happened before the Buddy was
     /// looking must never hop.
     baseline: bool,
     /// The highest finish `seq` seen in this feed. A `seq` at or below it never hops again.
@@ -168,7 +168,7 @@ impl Reducer {
     }
 
     /// Take one snapshot. Returns false when it was ignored because its `rev` did not rise within its feed.
-    pub fn apply(&mut self, snapshot: PetSnapshot, now: Instant) -> bool {
+    pub fn apply(&mut self, snapshot: BuddySnapshot, now: Instant) -> bool {
         if self.feed.as_deref() != Some(snapshot.feed.as_str()) {
             // A new feed means a new page or a restarted feed: its counters start again, so nothing from the
             // old one can be compared with it.
@@ -258,8 +258,8 @@ mod tests {
 
     const T0: i64 = 1_700_000_000_000;
 
-    fn s(token: &str, state: SessionState, since: Option<i64>, finish: Option<(u64, Outcome)>) -> PetSession {
-        PetSession {
+    fn s(token: &str, state: SessionState, since: Option<i64>, finish: Option<(u64, Outcome)>) -> BuddySession {
+        BuddySession {
             token: token.to_string(),
             state,
             since,
@@ -267,8 +267,8 @@ mod tests {
         }
     }
 
-    fn snap(feed: &str, rev: u64, sessions: Vec<PetSession>) -> PetSnapshot {
-        PetSnapshot { feed: feed.to_string(), rev, ready: true, sessions }
+    fn snap(feed: &str, rev: u64, sessions: Vec<BuddySession>) -> BuddySnapshot {
+        BuddySnapshot { feed: feed.to_string(), rev, ready: true, sessions }
     }
 
     /// A reducer that has taken an empty baseline from feed "f" at rev 0.
@@ -693,11 +693,11 @@ mod tests {
     #[test]
     fn cold_start_with_jobs_already_in_every_state() {
         let t = Instant::now();
-        let cases: [(PetSession, Pose, Badge, usize, usize); 5] = [
+        let cases: [(BuddySession, Pose, Badge, usize, usize); 5] = [
             (s("a", Working, Some(T0), None), Pose::Work, Badge::None, 0, 1),
             (s("a", Approval, Some(T0), None), Pose::Wait, Badge::Approval, 1, 0),
             (s("a", Input, Some(T0), None), Pose::Wait, Badge::Question, 1, 0),
-            // A failure the feed saw live before the pet's first snapshot still needs the user.
+            // A failure the feed saw live before the Buddy's first snapshot still needs the user.
             (s("a", Idle, Some(T0), Some((3, Failed))), Pose::Error, Badge::Error, 1, 0),
             (s("a", Idle, Some(T0), Some((3, Succeeded))), Pose::Idle, Badge::None, 0, 0),
         ];
@@ -735,7 +735,7 @@ mod tests {
                 let mut t = Instant::now();
                 let mut r = started(t);
                 let mut rev = 0;
-                let mut send = |r: &mut Reducer, sessions: Vec<PetSession>, at: Instant| {
+                let mut send = |r: &mut Reducer, sessions: Vec<BuddySession>, at: Instant| {
                     rev += 1;
                     assert!(r.apply(snap("f", rev, sessions), at));
                 };
@@ -835,7 +835,7 @@ mod tests {
         let mut seq = 0u64;
         let mut hops = 0usize;
         let mut last_pose = Pose::Idle;
-        let mut current: Vec<PetSession> = Vec::new();
+        let mut current: Vec<BuddySession> = Vec::new();
 
         for step in 0..50_000 {
             now += ms(rng.below(1500));
@@ -871,9 +871,9 @@ mod tests {
                     }
                 };
                 let since = if rng.below(4) == 0 { None } else { Some(T0 + rng.below(10) as i64) };
-                sessions.push(PetSession { token: token.to_string(), state, since, finish });
+                sessions.push(BuddySession { token: token.to_string(), state, since, finish });
             }
-            let snapshot = PetSnapshot { feed: feeds[feed].to_string(), rev, ready, sessions: sessions.clone() };
+            let snapshot = BuddySnapshot { feed: feeds[feed].to_string(), rev, ready, sessions: sessions.clone() };
             if r.apply(snapshot, now) {
                 current = sessions;
             }
@@ -917,7 +917,7 @@ mod tests {
         let text = r#"{"feed":"f1","rev":3,"ready":true,"sessions":[
             {"token":"t1","state":"approval","since":1700000000000,"finish":null},
             {"token":"t2","state":"idle","since":null,"finish":{"seq":4,"outcome":"failed"}}]}"#;
-        let snap: PetSnapshot = serde_json::from_str(text).unwrap();
+        let snap: BuddySnapshot = serde_json::from_str(text).unwrap();
         assert_eq!(snap.rev, 3);
         assert_eq!(snap.sessions[0].state, SessionState::Approval);
         assert_eq!(snap.sessions[1].since, None);

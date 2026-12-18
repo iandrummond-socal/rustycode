@@ -1,11 +1,11 @@
-// Draws "Ember", the desktop pet's robot: a 512 x 640 atlas of 4 frames by 5 clips (DESIGN CONTRACTS, "Clips").
+// Draws "Buddy", the desktop buddy's robot: a 512 x 640 atlas of 4 frames by 5 clips (DESIGN CONTRACTS, "Clips").
 // Each 128 px cell is a 32 x 32 pixel grid scaled by 4, so edges stay crisp at any size.
-// Usage: swift scripts/make-pet.swift src-tauri/assets/pet/ember.png [--sheet review.png]
+// Usage: swift scripts/make-buddy.swift src-tauri/assets/buddy/buddy.png [--sheet review.png]
 // The optional review sheet shows every clip enlarged on dark and light backgrounds; it is not committed.
 import AppKit
 
 let args = CommandLine.arguments
-let out = args.count > 1 && !args[1].hasPrefix("--") ? args[1] : "ember.png"
+let out = args.count > 1 && !args[1].hasPrefix("--") ? args[1] : "buddy.png"
 let sheetPath: String? = args.firstIndex(of: "--sheet").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
 
 // MARK: palette (index 0 is transparent)
@@ -17,7 +17,7 @@ let palette: [(UInt8, UInt8, UInt8)] = [
   (0xF2, 0x84, 0x48),  // 3 highlight
   (0xA3, 0x3D, 0x15),  // 4 shadow
   (0xFF, 0xE8, 0xB8),  // 5 eyes
-  (0xFF, 0xC2, 0x4A),  // 6 ember glow
+  (0xFF, 0xC2, 0x4A),  // 6 warm glow
   (0x3B, 0x82, 0xF6),  // 7 working blue (D25)
   (0xA9, 0xCC, 0xFF),  // 8 working eyes
   (0xFF, 0x5A, 0x1F),  // 9 waiting orange (D25)
@@ -92,7 +92,7 @@ func draw(_ p: Pose) -> Grid {
   g.mirror(11, feetTop, 14, feetTop + 1, B)
   g.mirror(11, feetTop, 14, feetTop, HI)
 
-  // Body with an ember core.
+  // Body with a glowing core.
   g.fill(10, bt, 21, bt + 5, B)
   g.fill(10, bt, 21, bt, HI)
   g.fill(10, bt + 5, 21, bt + 5, SH)
@@ -291,7 +291,7 @@ if let sheetPath = sheetPath {
     NSGraphicsContext.restoreGraphicsState()
   }
   let x1 = pad + label, x2 = x1 + panelW + gap, top = pad + 50
-  text("Ember - frames at 2x, on dark and light", pad, pad, 28, .black)
+  text("Buddy - frames at 2x, on dark and light", pad, pad, 28, .black)
   dark.setFill(); NSRect(x: x1, y: top, width: panelW, height: big * clips.count).fill()
   light.setFill(); NSRect(x: x2, y: top, width: panelW, height: big * clips.count).fill()
   for r in 0..<clips.count {

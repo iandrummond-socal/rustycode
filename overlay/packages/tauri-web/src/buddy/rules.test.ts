@@ -11,12 +11,12 @@ import {
   createSender,
   feedReady,
   parseMode,
-  petState,
+  buddyState,
   sameState,
   shown,
   type Built,
+  type BuddySnapshot,
   type FeedEntry,
-  type PetSnapshot,
   type UpstreamStatus,
 } from "./rules"
 
@@ -40,12 +40,12 @@ const build = (entries: FeedEntry[], finishes = new Finishes(), tokens = new Tok
 
 describe("mapping", () => {
   test("all six upstream statuses", () => {
-    expect(petState("approval")).toBe("approval")
-    expect(petState("input")).toBe("input")
-    expect(petState("working")).toBe("working")
-    expect(petState("failed")).toBe("idle")
-    expect(petState("done")).toBe("idle")
-    expect(petState("ready")).toBe("idle")
+    expect(buddyState("approval")).toBe("approval")
+    expect(buddyState("input")).toBe("input")
+    expect(buddyState("working")).toBe("working")
+    expect(buddyState("failed")).toBe("idle")
+    expect(buddyState("done")).toBe("idle")
+    expect(buddyState("ready")).toBe("idle")
   })
 
   test("since is whole epoch milliseconds or null", () => {
@@ -67,10 +67,12 @@ describe("mapping", () => {
     expect(build([entry("a", "working")], undefined, undefined, false).sessions).toEqual([])
   })
 
-  test("modes: anything unknown is off", () => {
-    expect(parseMode("pet")).toBe("pet")
+  test("modes: buddy and compact are on, anything unknown is off", () => {
+    expect(parseMode("buddy")).toBe("buddy")
     expect(parseMode("compact")).toBe("compact")
-    expect(parseMode("Pet")).toBe("off")
+    expect(parseMode("Buddy")).toBe("off")
+    expect(parseMode("Compact")).toBe("off")
+    expect(parseMode("on")).toBe("off")
     expect(parseMode(undefined)).toBe("off")
   })
 })
@@ -257,7 +259,7 @@ describe("sending", () => {
   const harness = () => {
     let clock = 1_000
     const timers: { at: number; fn: () => void; live: boolean }[] = []
-    const sent: PetSnapshot[] = []
+    const sent: BuddySnapshot[] = []
     const calls: (() => void)[] = []
     let state: Built = { ready: true, sessions: [], commit: () => {} }
     const sender = createSender({
@@ -382,18 +384,18 @@ describe("privacy", () => {
   })
 })
 
-// The fixture is shared with the Rust tests (src-tauri/src/pet), so a change of shape on either side goes red.
+// The fixture is shared with the Rust tests (src-tauri/src/buddy), so a change of shape on either side goes red.
 const findFixture = () => {
   let dir = import.meta.dir
   for (let i = 0; i < 10; i++) {
-    const candidate = path.join(dir, "src-tauri/src/pet/fixtures/snapshot.json")
+    const candidate = path.join(dir, "src-tauri/src/buddy/fixtures/snapshot.json")
     if (existsSync(candidate)) return candidate
     dir = path.dirname(dir)
   }
-  throw new Error("src-tauri/src/pet/fixtures/snapshot.json not found above this test")
+  throw new Error("src-tauri/src/buddy/fixtures/snapshot.json not found above this test")
 }
 
-const fixtureSnapshot = (): PetSnapshot => {
+const fixtureSnapshot = (): BuddySnapshot => {
   const finishes = new Finishes()
   applyExecution(finishes, "local\0done", "local", "succeeded", undefined)
   applyExecution(finishes, "local\0broke", "local", "failed", undefined)
@@ -410,9 +412,39 @@ const fixtureSnapshot = (): PetSnapshot => {
   return { feed: "feed-fixture", rev: 7, ready: built.ready, sessions: built.sessions }
 }
 
+const findRepoRoot = () => {
+  let dir = import.meta.dir
+  for (let i = 0; i < 10; i++) {
+    if (existsSync(path.join(dir, "src-tauri")) && existsSync(path.join(dir, "overlay"))) return dir
+    dir = path.dirname(dir)
+  }
+  throw new Error("repo root not found above this test")
+}
+
 describe("contract", () => {
   test("fixtures/snapshot.json equals what the rules produce for a fixed input", () => {
     const file = JSON.parse(readFileSync(findFixture(), "utf8"))
     expect(file).toEqual(fixtureSnapshot())
+  })
+
+  test("the page and Rust agree on buddy commands, events and probe registration", () => {
+    const root = findRepoRoot()
+    const ts = readFileSync(path.join(root, "overlay/packages/tauri-web/src/buddy/index.ts"), "utf8")
+    const mod = readFileSync(path.join(root, "src-tauri/src/buddy/mod.rs"), "utf8")
+    const lib = readFileSync(path.join(root, "src-tauri/src/lib.rs"), "utf8")
+    const rust = `${mod}\n${lib}`
+
+    for (const command of ["buddy_snapshot", "buddy_mode"]) {
+      expect(ts).toContain(command)
+      expect(rust).toContain(command)
+    }
+    for (const event of ["buddy-open", "buddy-mode", "buddy-open-result"]) {
+      expect(ts).toContain(event)
+      expect(rust).toContain(event)
+    }
+    expect(lib).toContain("buddy_probe_tick")
+    for (const source of [ts, mod, lib]) {
+      expect(source).not.toMatch(/\bpet[_-]/)
+    }
   })
 })

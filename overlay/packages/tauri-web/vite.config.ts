@@ -177,6 +177,41 @@ const toggleRaw = () => {
   },
 })
 
+// 9. Token saving lines in the Context tab (src/tokens/): the last reply's cache hit rate and what a model switch would
+// re-read without cache, placed above the "Raw messages" block. The anchor ends before the raw messages title that
+// contextCollapse() rewrites, so the two patches never overlap whichever runs first. It must match exactly once.
+const TOKENS_ANCHOR = '        <div class="flex flex-col gap-2">\n          <div class="flex items-center justify-between">'
+const tokenSaving = (): Plugin => ({
+  name: "opencode-tauri:token-saving",
+  enforce: "pre",
+  transform(code, id) {
+    if (!id.split("?")[0].endsWith(CONTEXT_FILE)) return null
+    if (code.split(TOKENS_ANCHOR).length !== 2) throw new Error(`tokenSaving: expected one match in ${CONTEXT_FILE} for: ${TOKENS_ANCHOR.slice(0, 60)}...`)
+    const out = code.replace(TOKENS_ANCHOR, () => `        {renderTokenSaving(ctx, props.session, context, messages, info)}\n${TOKENS_ANCHOR}`)
+    const mod = JSON.stringify(path.join(here, "src/tokens/index.ts"))
+    return { code: `import { renderTokenSaving } from ${mod}\n${out}`, map: null }
+  },
+})
+
+// 10. Task routing control panel in the Context tab (src/routing/): 3-way mode toggle (Auto | Inherit | Explicit),
+// default model/variant picker, and static rule editor synced live with the delegation plugin via RPC.
+// Anchors on the stats grid closing tag so it never overlaps contextCollapse() or tokenSaving(). Must match once.
+const ROUTING_ANCHOR = `          <For each={stats}>
+            {(stat) => <Show when={stat.value()}>{(value) => <Stat label={ctx.t(stat.label)} value={value()} />}</Show>}
+          </For>
+        </div>`
+const taskRouting = (): Plugin => ({
+  name: "opencode-tauri:task-routing",
+  enforce: "pre",
+  transform(code, id) {
+    if (!id.split("?")[0].endsWith(CONTEXT_FILE)) return null
+    if (code.split(ROUTING_ANCHOR).length !== 2) throw new Error(`taskRouting: expected one match in ${CONTEXT_FILE}`)
+    const out = code.replace(ROUTING_ANCHOR, () => `${ROUTING_ANCHOR}\n        {renderTaskRouting(props.session)}`)
+    const mod = JSON.stringify(path.join(here, "src/routing/index.ts"))
+    return { code: `import { renderTaskRouting } from ${mod}\n${out}`, map: null }
+  },
+})
+
 // 6. The right panel's open/closed state is stored per tab, and the Inbox sidebar opens sessions without making one, so
 // the header buttons (context ring, session details, toggle review) did nothing on those sessions. The shared side panel
 // setting skips the per-tab store, so it now defaults to on (a value the member has set themselves still wins).
@@ -314,21 +349,21 @@ const autoContext = (): Plugin => ({
   },
 })
 
-// 8. The desktop pet's feed (src/pet/): a component that renders nothing, mounted in MainShell because MainShell stays
+// 8. The desktop buddy's feed (src/buddy/): a component that renders nothing, mounted in MainShell because MainShell stays
 // mounted across routes and sits inside every provider the session inbox needs (the Inbox sidebar is only mounted in
-// the Inbox layout). It sends the pet each root session's state and opens the session a pet click asks for. The anchor
+// the Inbox layout). It sends the buddy each root session's state and opens the session a buddy click asks for. The anchor
 // must match exactly once.
-const PET_FILE = "/packages/app/src/shell/shell.tsx"
-const PET_ANCHOR = "      <Titlebar verticalTabs={verticalTabs() ? { mount: state.tabsMount } : undefined} />"
-const petFeed = (): Plugin => ({
-  name: "opencode-tauri:pet-feed",
+const BUDDY_FILE = "/packages/app/src/shell/shell.tsx"
+const BUDDY_ANCHOR = "      <Titlebar verticalTabs={verticalTabs() ? { mount: state.tabsMount } : undefined} />"
+const buddyFeed = (): Plugin => ({
+  name: "opencode-tauri:buddy-feed",
   enforce: "pre",
   transform(code, id) {
-    if (!id.split("?")[0].endsWith(PET_FILE)) return null
-    if (code.split(PET_ANCHOR).length !== 2) throw new Error(`petFeed: expected one match in ${PET_FILE} for: ${PET_ANCHOR.slice(0, 60)}...`)
-    const out = code.replace(PET_ANCHOR, () => `      <PetFeed />\n${PET_ANCHOR}`)
-    const mod = JSON.stringify(path.join(here, "src/pet/index.ts"))
-    return { code: `import { PetFeed } from ${mod}\n${out}`, map: null }
+    if (!id.split("?")[0].endsWith(BUDDY_FILE)) return null
+    if (code.split(BUDDY_ANCHOR).length !== 2) throw new Error(`buddyFeed: expected one match in ${BUDDY_FILE} for: ${BUDDY_ANCHOR.slice(0, 60)}...`)
+    const out = code.replace(BUDDY_ANCHOR, () => `      <BuddyFeed />\n${BUDDY_ANCHOR}`)
+    const mod = JSON.stringify(path.join(here, "src/buddy/index.ts"))
+    return { code: `import { BuddyFeed } from ${mod}\n${out}`, map: null }
   },
 })
 
@@ -340,7 +375,7 @@ export default defineConfig({
   publicDir: path.resolve(here, "../app/public"),
   envDir: path.resolve(here, "env"),
   // multiselect() comes first: it patches the sidebar's source, which has to happen before the app plugin compiles it.
-  plugins: [multiselect(), sidebarWorking(), contextCollapse(), sharedSidePanel(), autoContext(), petFeed(), appPlugin, redirectIpcClient(), redirectBrand(), rebrand(), initialChunk],
+  plugins: [multiselect(), sidebarWorking(), contextCollapse(), tokenSaving(), taskRouting(), sharedSidePanel(), autoContext(), buddyFeed(), appPlugin, redirectIpcClient(), redirectBrand(), rebrand(), initialChunk],
   define: {
     "import.meta.env.OPENCODE_VERSION": JSON.stringify(version),
     "import.meta.env.VITE_OPENCODE_CHANNEL": JSON.stringify("dev"),

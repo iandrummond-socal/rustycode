@@ -1,4 +1,4 @@
-//! The pet's native window: a borderless, non-activating `NSPanel` that floats over every app and Space,
+//! The Buddy's native window: a borderless, non-activating `NSPanel` that floats over every app and Space,
 //! holding one layer-backed view that turns the mouse into a click, a drag or a menu, and draws the robot,
 //! its badge or the Compact pill with Core Animation layers.
 //!
@@ -125,7 +125,7 @@ pub struct BadgeLook {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Look {
     /// One frame of the atlas, with or without a badge.
-    Pet { clip: Clip, column: u32, badge: Option<BadgeLook> },
+    Buddy { clip: Clip, column: u32, badge: Option<BadgeLook> },
     /// A rounded pill with a status dot and a number; no atlas is decoded for it.
     Compact { dot: Rgb, number: String },
 }
@@ -141,8 +141,8 @@ struct Layers {
 }
 
 struct Panel {
-    window: Retained<PetPanel>,
-    view: Retained<PetView>,
+    window: Retained<BuddyPanel>,
+    view: Retained<BuddyView>,
     /// Menu items and notification centres hold their target weakly, so the panel keeps it alive.
     menu_target: Retained<MenuTarget>,
     layers: Rc<Layers>,
@@ -152,9 +152,9 @@ thread_local! {
     static PANEL: RefCell<Option<Panel>> = const { RefCell::new(None) };
     static CALLBACKS: RefCell<Option<Rc<Callbacks>>> = const { RefCell::new(None) };
     static TARGET: RefCell<Option<String>> = const { RefCell::new(None) };
-    /// What VoiceOver reads for the pet.
+    /// What VoiceOver reads for the Buddy.
     static LABEL: RefCell<String> = const { RefCell::new(String::new()) };
-    /// The atlas cut into its 20 frames, decoded the first time Pet draws and kept for the life of the app.
+    /// The atlas cut into its 20 frames, decoded the first time the Buddy draws and kept for the life of the app.
     static FRAMES: RefCell<Option<Rc<Vec<objc2_core_foundation::CFRetained<CGImage>>>>> = const { RefCell::new(None) };
 }
 
@@ -175,7 +175,7 @@ fn layers() -> Option<Rc<Layers>> {
     PANEL.with(|p| p.try_borrow().ok().and_then(|p| p.as_ref().map(|p| p.layers.clone())))
 }
 
-/// Whether RustyCode is the active app; logged beside each gesture so a live check can prove the pet never
+/// Whether RustyCode is the active app; logged beside each gesture so a live check can prove the Buddy never
 /// activated it.
 fn app_active(mtm: MainThreadMarker) -> bool {
     NSApplication::sharedApplication(mtm).isActive()
@@ -183,17 +183,17 @@ fn app_active(mtm: MainThreadMarker) -> bool {
 
 define_class!(
     // SAFETY: NSPanel has no subclassing requirements beyond calling its designated initialiser, which
-    // `PetPanel::new` does, and this class does not implement Drop.
+    // `BuddyPanel::new` does, and this class does not implement Drop.
     #[unsafe(super(NSPanel, NSWindow, NSResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
-    #[name = "RustyCodePetPanel"]
-    struct PetPanel;
+    #[name = "RustyCodeBuddyPanel"]
+    struct BuddyPanel;
 
-    unsafe impl NSObjectProtocol for PetPanel {}
+    unsafe impl NSObjectProtocol for BuddyPanel {}
 
-    impl PetPanel {
+    impl BuddyPanel {
         // The panel must never take the keyboard or become the main window: typing in another app goes on
-        // reaching that app while the pet changes state or is dragged.
+        // reaching that app while the Buddy changes state or is dragged.
         #[unsafe(method(canBecomeKeyWindow))]
         fn can_become_key_window(&self) -> bool {
             false
@@ -206,10 +206,10 @@ define_class!(
     }
 );
 
-impl PetPanel {
+impl BuddyPanel {
     fn new(mtm: MainThreadMarker, frame: NSRect) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(());
-        // NonactivatingPanel is what keeps a click on the pet from bringing RustyCode forward; it is only
+        // NonactivatingPanel is what keeps a click on the Buddy from bringing RustyCode forward; it is only
         // valid on an NSPanel.
         let style = NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel;
         // SAFETY: `initWithContentRect:styleMask:backing:defer:` is NSWindow's designated initialiser, called
@@ -228,17 +228,17 @@ struct ViewIvars {
 
 define_class!(
     // SAFETY: NSView has no subclassing requirements beyond calling its designated initialiser, which
-    // `PetView::new` does, and this class does not implement Drop.
+    // `BuddyView::new` does, and this class does not implement Drop.
     #[unsafe(super(NSView, NSResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
-    #[name = "RustyCodePetView"]
+    #[name = "RustyCodeBuddyView"]
     #[ivars = ViewIvars]
-    struct PetView;
+    struct BuddyView;
 
-    unsafe impl NSObjectProtocol for PetView {}
+    unsafe impl NSObjectProtocol for BuddyView {}
 
-    impl PetView {
-        // The first click on an inactive app's window is normally swallowed to activate it; the pet must act
+    impl BuddyView {
+        // The first click on an inactive app's window is normally swallowed to activate it; the Buddy must act
         // on that first click.
         #[unsafe(method(acceptsFirstMouse:))]
         fn accepts_first_mouse(&self, _event: Option<&NSEvent>) -> bool {
@@ -262,7 +262,7 @@ define_class!(
             let pointer = NSEvent::mouseLocation();
             let origin = window.frame().origin;
             self.set_gesture(Some(Gesture::down((pointer.x, pointer.y), (origin.x, origin.y), current_target())));
-            log::debug!("pet panel: mouse down (app active: {})", app_active(self.mtm()));
+            log::debug!("buddy panel: mouse down (app active: {})", app_active(self.mtm()));
         }
 
         #[unsafe(method(mouseDragged:))]
@@ -275,7 +275,7 @@ define_class!(
             };
             let to = match movement {
                 Some(Movement::DragStarted(to)) => {
-                    log::info!("pet panel: drag started (app active: {})", app_active(self.mtm()));
+                    log::info!("buddy panel: drag started (app active: {})", app_active(self.mtm()));
                     to
                 }
                 Some(Movement::Drag(to)) => to,
@@ -294,12 +294,12 @@ define_class!(
             let Some(cb) = callbacks() else { return };
             match gesture.up() {
                 Release::Click(target) => {
-                    log::info!("pet panel: click received (has target: {}, app active: {active})", target.is_some());
+                    log::info!("buddy panel: click received (has target: {}, app active: {active})", target.is_some());
                     (cb.click)(target);
                 }
                 Release::DragEnded => {
                     let origin = self.window().map(|w| w.frame().origin);
-                    log::info!("pet panel: drag ended (app active: {active})");
+                    log::info!("buddy panel: drag ended (app active: {active})");
                     if let Some(o) = origin {
                         (cb.drag_ended)((o.x, o.y));
                     }
@@ -322,7 +322,7 @@ define_class!(
             apply_scale(self);
         }
 
-        // VoiceOver: the pet is one button whose label is the presentation's sentence and whose press acts
+        // VoiceOver: the Buddy is one button whose label is the presentation's sentence and whose press acts
         // like a click.
         #[unsafe(method(isAccessibilityElement))]
         fn is_accessibility_element(&self) -> bool {
@@ -342,7 +342,7 @@ define_class!(
 
         #[unsafe(method(accessibilityPerformPress))]
         fn accessibility_perform_press(&self) -> bool {
-            log::info!("pet panel: accessibility press");
+            log::info!("buddy panel: accessibility press");
             if let Some(cb) = callbacks() {
                 (cb.click)(current_target());
             }
@@ -351,7 +351,7 @@ define_class!(
     }
 );
 
-impl PetView {
+impl BuddyView {
     fn new(mtm: MainThreadMarker, frame: NSRect) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(ViewIvars::default());
         // SAFETY: `initWithFrame:` is NSView's designated initialiser, called once on a freshly allocated
@@ -362,7 +362,7 @@ impl PetView {
     fn set_gesture(&self, gesture: Option<Gesture>) {
         match self.ivars().gesture.try_borrow_mut() {
             Ok(mut g) => *g = gesture,
-            Err(_) => log::warn!("could not record the pet gesture: its state was busy"),
+            Err(_) => log::warn!("could not record the Buddy gesture: its state was busy"),
         }
     }
 
@@ -395,7 +395,7 @@ impl PetView {
                         let item = NSMenuItem::initWithTitle_action_keyEquivalent(
                             NSMenuItem::alloc(mtm),
                             &NSString::from_str(&title),
-                            Some(sel!(petMenuItemChosen:)),
+                            Some(sel!(buddyMenuItemChosen:)),
                             &NSString::from_str(""),
                         );
                         item.setTarget(Some(&target as &AnyObject));
@@ -407,10 +407,10 @@ impl PetView {
                 }
             }
         }
-        log::info!("pet panel: menu opened (app active: {})", app_active(mtm));
+        log::info!("buddy panel: menu opened (app active: {})", app_active(mtm));
         // Runs a nested event loop until the menu closes, by a choice or by a click elsewhere or Escape.
         NSMenu::popUpContextMenu_withEvent_forView(&menu, event, self);
-        log::info!("pet panel: menu closed (app active: {})", app_active(mtm));
+        log::info!("buddy panel: menu closed (app active: {})", app_active(mtm));
     }
 }
 
@@ -418,43 +418,43 @@ define_class!(
     // SAFETY: NSObject has no subclassing requirements, and this class does not implement Drop.
     #[unsafe(super(NSObject))]
     #[thread_kind = MainThreadOnly]
-    #[name = "RustyCodePetMenuTarget"]
+    #[name = "RustyCodeBuddyMenuTarget"]
     struct MenuTarget;
 
     unsafe impl NSObjectProtocol for MenuTarget {}
 
     impl MenuTarget {
-        #[unsafe(method(petMenuItemChosen:))]
+        #[unsafe(method(buddyMenuItemChosen:))]
         fn item_chosen(&self, sender: &NSMenuItem) {
             let tag = sender.tag();
-            log::info!("pet panel: menu item {tag} chosen");
+            log::info!("buddy panel: menu item {tag} chosen");
             if let Some(cb) = callbacks() {
                 (cb.menu_chosen)(tag);
             }
         }
 
-        // The three system notices the pet follows. NSNotificationCenter delivers each on the main thread,
+        // The three system notices the Buddy follows. NSNotificationCenter delivers each on the main thread,
         // because every one of them is posted there.
-        #[unsafe(method(petScreensChanged:))]
+        #[unsafe(method(buddyScreensChanged:))]
         fn screens_changed(&self, _note: &NSNotification) {
-            log::info!("pet panel: displays changed");
+            log::info!("buddy panel: displays changed");
             if let Some(cb) = callbacks() {
                 (cb.screens_changed)();
             }
         }
 
-        #[unsafe(method(petDidWake:))]
+        #[unsafe(method(buddyDidWake:))]
         fn did_wake(&self, _note: &NSNotification) {
-            log::info!("pet panel: the Mac woke");
+            log::info!("buddy panel: the Mac woke");
             if let Some(cb) = callbacks() {
                 (cb.screens_changed)();
             }
         }
 
-        #[unsafe(method(petDisplayOptionsChanged:))]
+        #[unsafe(method(buddyDisplayOptionsChanged:))]
         fn display_options_changed(&self, _note: &NSNotification) {
             let reduce = reduce_motion();
-            log::info!("pet panel: display options changed (reduce motion: {reduce})");
+            log::info!("buddy panel: display options changed (reduce motion: {reduce})");
             if let Some(cb) = callbacks() {
                 (cb.motion_changed)(reduce);
             }
@@ -479,14 +479,14 @@ fn observe(target: &MenuTarget) {
     unsafe {
         center.addObserver_selector_name_object(
             target,
-            sel!(petScreensChanged:),
+            sel!(buddyScreensChanged:),
             Some(NSApplicationDidChangeScreenParametersNotification),
             None,
         );
-        workspace.addObserver_selector_name_object(target, sel!(petDidWake:), Some(NSWorkspaceDidWakeNotification), None);
+        workspace.addObserver_selector_name_object(target, sel!(buddyDidWake:), Some(NSWorkspaceDidWakeNotification), None);
         workspace.addObserver_selector_name_object(
             target,
-            sel!(petDisplayOptionsChanged:),
+            sel!(buddyDisplayOptionsChanged:),
             Some(NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification),
             None,
         );
@@ -576,7 +576,7 @@ fn make_layers(root: &CALayer) -> Layers {
 }
 
 /// Sets every layer's backing scale from the window, so text stays sharp on a Retina display.
-fn apply_scale(view: &PetView) {
+fn apply_scale(view: &BuddyView) {
     let Some(window) = view.window() else { return };
     let scale = window.backingScaleFactor();
     let Some(l) = layers() else { return };
@@ -631,17 +631,17 @@ fn frames() -> Result<Rc<Vec<objc2_core_foundation::CFRetained<CGImage>>>, Strin
 
 /// Makes the panel, hidden, at the screen origin. A second call only replaces the callbacks.
 pub fn create(mtm: MainThreadMarker, cb: Callbacks) -> Result<(), String> {
-    CALLBACKS.with(|c| c.try_borrow_mut().map(|mut c| *c = Some(Rc::new(cb)))).map_err(|_| "the pet callbacks were busy".to_string())?;
+    CALLBACKS.with(|c| c.try_borrow_mut().map(|mut c| *c = Some(Rc::new(cb)))).map_err(|_| "the Buddy callbacks were busy".to_string())?;
     if exists() {
         return Ok(());
     }
     let size = NSSize::new(PANEL_SIZE, PANEL_SIZE);
-    let window = PetPanel::new(mtm, NSRect::new(NSPoint::new(0.0, 0.0), size));
+    let window = BuddyPanel::new(mtm, NSRect::new(NSPoint::new(0.0, 0.0), size));
     window.setOpaque(false);
     window.setBackgroundColor(Some(&NSColor::clearColor()));
     window.setHasShadow(false);
     window.setLevel(NSFloatingWindowLevel);
-    // An NSPanel hides itself when its app goes inactive by default; the pet exists to be seen over other apps.
+    // An NSPanel hides itself when its app goes inactive by default; the Buddy exists to be seen over other apps.
     window.setHidesOnDeactivate(false);
     // SAFETY: the panel is owned by `Retained` in PANEL, so AppKit must not also release it when it closes.
     unsafe { window.setReleasedWhenClosed(false) };
@@ -651,11 +651,11 @@ pub fn create(mtm: MainThreadMarker, cb: Callbacks) -> Result<(), String> {
             | NSWindowCollectionBehavior::Stationary
             | NSWindowCollectionBehavior::IgnoresCycle,
     );
-    let view = PetView::new(mtm, NSRect::new(NSPoint::new(0.0, 0.0), size));
+    let view = BuddyView::new(mtm, NSRect::new(NSPoint::new(0.0, 0.0), size));
     view.setWantsLayer(true);
     window.setContentView(Some(&view));
     let Some(root) = view.layer() else {
-        return Err("the pet view has no layer".into());
+        return Err("the Buddy view has no layer".into());
     };
     let layers = Rc::new(make_layers(&root));
     let menu_target = MenuTarget::new(mtm);
@@ -665,7 +665,7 @@ pub fn create(mtm: MainThreadMarker, cb: Callbacks) -> Result<(), String> {
     });
     if stored.is_err() {
         unobserve(&menu_target);
-        return Err("the pet panel was busy".into());
+        return Err("the Buddy panel was busy".into());
     }
     apply_scale(&view);
     Ok(())
@@ -676,7 +676,7 @@ pub fn exists() -> bool {
 }
 
 /// The panel and its view, cloned out so no borrow is held while AppKit runs.
-fn parts() -> Option<(Retained<PetPanel>, Retained<PetView>)> {
+fn parts() -> Option<(Retained<BuddyPanel>, Retained<BuddyView>)> {
     PANEL.with(|p| p.try_borrow().ok().and_then(|p| p.as_ref().map(|p| (p.window.clone(), p.view.clone()))))
 }
 
@@ -765,7 +765,7 @@ pub fn render(_mtm: MainThreadMarker, look: &Look, label: &str, target: Option<S
     let Some((_, view)) = parts() else { return Ok(()) };
     let Some(l) = layers() else { return Ok(()) };
     let frame = match look {
-        Look::Pet { clip, column, .. } => {
+        Look::Buddy { clip, column, .. } => {
             let all = frames()?;
             let index = (clip.row() * COLUMNS + (*column).min(COLUMNS - 1)) as usize;
             Some(all.get(index).cloned().ok_or("the atlas has too few frames")?)
@@ -784,7 +784,7 @@ pub fn render(_mtm: MainThreadMarker, look: &Look, label: &str, target: Option<S
         root.setCornerRadius(0.0);
     }
     match look {
-        Look::Pet { badge, .. } => {
+        Look::Buddy { badge, .. } => {
             if let Some(image) = &frame {
                 let object: &AnyObject = (**image).as_ref();
                 // SAFETY: a CGImage is valid layer contents, and the layer retains it.
@@ -833,7 +833,7 @@ pub fn render(_mtm: MainThreadMarker, look: &Look, label: &str, target: Option<S
 pub fn draw_placeholder(_mtm: MainThreadMarker, ring: Option<(f64, f64, f64)>) {
     let Some((_, view)) = parts() else { return };
     let Some(layer) = view.layer() else {
-        log::warn!("could not draw the pet placeholder: the view has no layer");
+        log::warn!("could not draw the Buddy placeholder: the view has no layer");
         return;
     };
     let body = srgb(RUST, 1.0);

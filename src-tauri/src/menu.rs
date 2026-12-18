@@ -2,7 +2,7 @@
 //!
 //! Item ids carry what they do: `cmd:<id>` tells the page to run one of its commands (the same
 //! `MenuCommandTriggered` event Electron sent), `action:<id>` runs in Rust (zoom, reload, restart...),
-//! `href:<url>` opens the system browser, `pet:<what>` drives the desktop pet (macOS only). The tree follows upstream's `DESKTOP_MENU`
+//! `href:<url>` opens the system browser, `buddy:<what>` drives the desktop Buddy (macOS only). The tree follows upstream's `DESKTOP_MENU`
 //! (`app/src/shell/commands/desktop-menu.ts`). Labels are English for now; upstream sends a translated
 //! bundle through `AppSetNativeTranslations`, which this shell does not apply yet (docs/DECISIONS.md).
 use tauri::menu::{AboutMetadataBuilder, Menu, MenuItem, MenuItemBuilder, PredefinedMenuItem, Submenu, SubmenuBuilder};
@@ -118,30 +118,30 @@ fn view_menu(app: &AppHandle) -> Res<Submenu<Wry>> {
         .separator()
         .item(&PredefinedMenuItem::fullscreen(app, None)?);
     #[cfg(target_os = "macos")]
-    let builder = builder.separator().item(&pet_menu(app)?);
+    let builder = builder.separator().item(&buddy_menu(app)?);
     builder.build()
 }
 
-/// View > Desktop Pet. The three modes are check items, kept in the pet's state so every route to a mode
-/// change (this menu, the pet's own menu, a fallback to Off) updates the ticks. No shortcuts.
+/// View > Buddy. The three modes are check items, kept in the Buddy's state so every route to a mode
+/// change (this menu, the Buddy's own menu, a fallback to Off) updates the ticks. No shortcuts.
 #[cfg(target_os = "macos")]
-fn pet_menu(app: &AppHandle) -> Res<Submenu<Wry>> {
+fn buddy_menu(app: &AppHandle) -> Res<Submenu<Wry>> {
     use tauri::menu::CheckMenuItemBuilder;
-    let mode = app.try_state::<crate::pet::PetState>().map(|s| s.mode()).unwrap_or(crate::pet::Mode::Off);
+    let mode = app.try_state::<crate::buddy::BuddyState>().map(|s| s.mode()).unwrap_or(crate::buddy::Mode::Off);
     let check = |id: &str, label: &str, on: bool| CheckMenuItemBuilder::with_id(id, label).checked(on).build(app);
-    let off = check("pet:off", "Off", mode == crate::pet::Mode::Off)?;
-    let compact = check("pet:compact", "Compact", mode == crate::pet::Mode::Compact)?;
-    let pet = check("pet:pet", "Pet", mode == crate::pet::Mode::Pet)?;
-    let menu = SubmenuBuilder::new(app, "Desktop Pet")
+    let off = check("buddy:off", "Off", mode == crate::buddy::Mode::Off)?;
+    let compact = check("buddy:compact", "Compact", mode == crate::buddy::Mode::Compact)?;
+    let buddy = check("buddy:buddy", "Buddy", mode == crate::buddy::Mode::Buddy)?;
+    let menu = SubmenuBuilder::new(app, "Buddy")
         .item(&off)
         .item(&compact)
-        .item(&pet)
+        .item(&buddy)
         .separator()
-        .item(&item(app, "pet:open", "Go to Session That Needs You", None)?)
-        .item(&item(app, "pet:reset", "Reset Pet Position", None)?)
+        .item(&item(app, "buddy:open", "Go to Session That Needs You", None)?)
+        .item(&item(app, "buddy:reset", "Reset Buddy Position", None)?)
         .build()?;
-    if let Some(state) = app.try_state::<crate::pet::PetState>() {
-        state.set_menu(crate::pet::MenuTicks { off, compact, pet });
+    if let Some(state) = app.try_state::<crate::buddy::BuddyState>() {
+        state.set_menu(crate::buddy::MenuTicks { off, compact, buddy });
     }
     Ok(menu)
 }
@@ -193,7 +193,7 @@ pub enum Click<'a> {
     Command(&'a str),
     Action(&'a str),
     Link(&'a str),
-    Pet(&'a str),
+    Buddy(&'a str),
     Ignored,
 }
 
@@ -204,8 +204,8 @@ pub fn parse_click(id: &str) -> Click<'_> {
         Click::Action(a)
     } else if let Some(u) = id.strip_prefix("href:") {
         Click::Link(u)
-    } else if let Some(p) = id.strip_prefix("pet:") {
-        Click::Pet(p)
+    } else if let Some(b) = id.strip_prefix("buddy:") {
+        Click::Buddy(b)
     } else {
         Click::Ignored
     }
@@ -228,10 +228,10 @@ pub fn handle(app: &AppHandle, id: &str) {
             }
         }
         #[cfg(target_os = "macos")]
-        Click::Pet(p) => crate::pet::menu_click(app, p),
-        // The pet exists only on macOS, and its items only appear there.
+        Click::Buddy(b) => crate::buddy::menu_click(app, b),
+        // The Buddy exists only on macOS, and its items only appear there.
         #[cfg(not(target_os = "macos"))]
-        Click::Pet(_) => {}
+        Click::Buddy(_) => {}
         Click::Ignored => {}
     }
 }
@@ -245,8 +245,11 @@ mod tests {
         assert_eq!(parse_click("cmd:tab.new"), Click::Command("tab.new"));
         assert_eq!(parse_click("action:view.zoomIn"), Click::Action("view.zoomIn"));
         assert_eq!(parse_click("href:https://opencode.ai/docs"), Click::Link("https://opencode.ai/docs"));
-        assert_eq!(parse_click("pet:compact"), Click::Pet("compact"));
-        assert_eq!(parse_click("pet:open"), Click::Pet("open"));
+        assert_eq!(parse_click("buddy:off"), Click::Buddy("off"));
+        assert_eq!(parse_click("buddy:compact"), Click::Buddy("compact"));
+        assert_eq!(parse_click("buddy:buddy"), Click::Buddy("buddy"));
+        assert_eq!(parse_click("buddy:open"), Click::Buddy("open"));
+        assert_eq!(parse_click("buddy:reset"), Click::Buddy("reset"));
         assert_eq!(parse_click("quit"), Click::Ignored);
     }
 

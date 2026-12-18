@@ -7,8 +7,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TARGET="${1:?usage: export-public.sh <empty target folder>}"
 mkdir -p "$TARGET"
 [ -z "$(ls -A "$TARGET")" ] || { echo "$TARGET is not empty" >&2; exit 1; }
-# Left out on purpose: the screenshots show real session titles; the rest is scratch output or the private compatibility log.
-EXCLUDE='^(docs/compat/|docs/first-light-console\.txt$|docs/spike-result\.json$|docs/COMPAT_REPORT\.md$|spike/|src/\.gitkeep$)'
+# Left out on purpose: the screenshots show real session titles; the rest is scratch output, the private compatibility log or internal design notes.
+EXCLUDE='^(docs/compat/|docs/first-light-console\.txt$|docs/spike-result\.json$|docs/COMPAT_REPORT\.md$|docs/superpowers/|spike/|src/\.gitkeep$)'
 git -C "$ROOT" ls-files | grep -v -E "$EXCLUDE" | while IFS= read -r f; do
   mkdir -p "$TARGET/$(dirname "$f")"
   cp -p "$ROOT/$f" "$TARGET/$f"

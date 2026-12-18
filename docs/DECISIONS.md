@@ -188,3 +188,74 @@ D20: release builds bundle the pinned OpenCode CLI as a Tauri sidecar (`scripts/
 
 - **What:** the pet from D33 is in a release; it is off by default (View > Desktop Pet), so nothing changes for anyone until they turn it on.
 - **Tested:** hand checks passed (see D33). Not tried: macOS 14, the Side tabs layout. The built-in self-test was not run for this release because it needs the daily app quit.
+
+## D35: token saving: cache figures and Hand off in the Context pane (17 Dec 2026, requested by the user)
+
+- **What:** the Context pane gains two figures: the cache hit of the last reply, and about how many tokens a model switch would re-read without cache.
+  Beside them, a Hand off button starts a new session on a model you choose, carrying a trimmed history picked by code (`select.ts`), not by a model.
+  The budget is the smaller of 16,000 tokens and a quarter of the chosen model's context window.
+  Messages left out are listed by ID with an instruction to fetch them with `opencode.session.read` (`limit: 1`).
+  The session's permissions are carried over.
+- **How:** a frontend-only build patch, `tokenSaving()`, on `gui-plugins/src/context/tab.tsx`, plus the code in `src/tokens/`. No vendor or service change.
+- **Limits:**
+  - The model variant (for example "high") is not carried to the new session.
+  - The cache figure cannot tell "no cache" from "the provider reports none", so it says "no cache activity reported".
+  - A provider's native compaction ignores the compaction-model setting.
+  - The saving is shown by request size only until a real-model hand check.
+- **Verified (17 Dec, in the isolated "RustyCode Pet Test" app with the fake model; the daily app untouched):**
+  - Unit tests: 72 pass, 0 fail (47 before this work). A fresh review fuzzed `handoff()` 3,000 times with no budget overrun.
+  - Figures: "no cache activity reported" with cache 0/0 and 20 tokens in total, then "80%" and "about 1,000 tokens" after a cached reply (input 200, cache read 800, total 1,010).
+  - Hand off was greyed out while a reply ran.
+  - The dialog showed "Carries 9 items, about 270 tokens; 1 left out.", with the long 80,000-character reply left out by ID. Typing in the dialog did not reach the composer.
+  - Confirm opened "Handed off from Pet test job"; its first message held the header, the left-out IDs, the carried items in order and the "What to do next" text. The fake model ran only the step after "What to do next:". The old session was unchanged.
+  - Savings A/B on the same transcript: switching model in place sent 119,819 bytes; the hand-off sent 40,000 bytes. About 39,500 bytes of each is the fixed system prompt.
+  - After two fixes found on screen (the dialog body sat flush against its edge; "1 items left out"), both were re-checked on screen in a rebuilt test app. Unit tests then: 72 pass, 0 fail.
+- **Not verified:** the button hidden on a sub-agent session; disabled while disconnected; a deny rule holding in the new session; no duplicate session after a failed Confirm and a retry.
+  Real-model token savings and real retrieval through `opencode.session.read` are hand checks for the user.
+
+## D36: Buddy: the desktop pet and Ember are renamed to Buddy (17 Dec 2026)
+
+- **What:** the desktop pet and its character now carry the single name Buddy, everywhere users see it and in internal names. Ember is retired as a name; the art is unchanged. Visible: View > Buddy with Off, Compact and Buddy, plus Reset Buddy Position; the right-click menu has Open RustyCode, a Compact/Buddy toggle, Reset Buddy Position and Turn Off Buddy. Internal: `src-tauri/src/pet/` -> `src-tauri/src/buddy/`, `src-tauri/assets/pet/ember.png` -> `src-tauri/assets/buddy/buddy.png` (byte-identical), `overlay/packages/tauri-web/src/pet/` -> `overlay/packages/tauri-web/src/buddy/`, scripts `make-pet.swift`, `pet-fake-model.ts` and `pet-test-app.sh` -> `make-buddy.swift`, `buddy-fake-model.ts` and `buddy-test-app.sh`, and `.claude/skills/verify-rustycode/features/desktop-pet.md` -> `buddy.md`. Commands are `buddy_snapshot`, `buddy_mode` and `buddy_probe_tick`; events are `buddy-open`, `buddy-mode` and `buddy-open-result`; env vars are `RUSTYCODE_BUDDY_DEMO`, `RUSTYCODE_BUDDY_PROBE`, `RUSTYCODE_BUDDY_PROBE_RESTORE_SECS` and `RUSTYCODE_BUDDY_TOGGLES`; ObjC names are `RustyCodeBuddyPanel`, `View` and `MenuTarget`. The isolated app is "RustyCode Buddy Test", id `dev.iandrummond.rustycode.buddytest`, root `/private/tmp/rustycode-buddy-test`; README, UPGRADING and MEASUREMENTS are updated. Numbered D36 because the token-saving work took D35 on the remote while this was in flight.
+- **Why:** the owner wanted one name for the feature and the character.
+- **Settings compatibility:** writes use `buddyMode`, `buddyScreen`, `buddyX`, `buddyY` and `"buddy"`. Legacy `petMode`, `petScreen`, `petX`, `petY` and `"pet"` are still read as fallback; the new key wins when both exist. Old keys are never deleted (Settings has no delete). `parseMode` on the page accepts only `"buddy"` or `"compact"`; anything else is off.
+- **Commits:** preparatory pure-rename commits `5ffce03` and `3a4ce51`; checkpoint commits `7ff5724` (runtime-rename) and `5fdf008` (tooling-and-docs).
+- **Tested:** `cargo test --manifest-path src-tauri/Cargo.toml` (142 passed, 1 ignored), `bun test ./inventory/ ./overlay/`, `bun run --cwd vendor/opencode/packages/tauri-web typecheck`, `bash scripts/build-web.sh` and `bash -n scripts/buddy-test-app.sh` all exited 0 in the checkpoint evidence for both earlier checkpoints. New tests cover `Mode::parse` with buddy/legacy/unknown/case, legacy-only settings load, new-key precedence, write round-trip, the menu click-id parser, and a two-sided TS-to-Rust contract test for commands, events and probe registration with no old `pet_`/`pet-` names.
+- **Live pass (isolated app only, macOS 27.3):** `bash scripts/buddy-test-app.sh build|start|stop` all worked. The log showed `buddy: starting in mode buddy` from a `settings.json` seeded with only legacy `petMode: "pet"`, `petX` and `petY`, proving the legacy restore. The test service at `http://127.0.0.1:47832` (pid 53860) and the daily service at `http://127.0.0.1:49374` (pid 48678) were separate. `buddy:help` over HTTP returned `chatcmpl-buddy-1` on model `buddy-fake` with the `buddy:*` script list. Owner hand checks confirmed View > Buddy (Off/Compact/Buddy and Reset Buddy Position), Compact/Buddy switching, and the right-click labels Open RustyCode / Compact or Buddy / Reset Buddy Position / Turn Off Buddy. There are no screenshots: the agent harness lacks Accessibility and Screen Recording permission, so the owner did the visual checks. The final `settings.json` held `buddyMode: "off"` plus `buddyScreen`, `buddyX` and `buddyY` writes while `petMode`, `petX` and `petY` survived untouched: new keys written, legacy retained. Fail-closed held: a second `start` refused with "already running", and `BUDDY_SERVICE_PORT=49374 ... start` refused with "port 49374 is in use". Everything was stopped afterwards.
+- **Audit:** `git grep -i` for the old names finds only the historical D33 text. The moved PNG's sha256 equals the base commit's atlas (`94e9b9052e3dc953ab2c2bcf1a227a8229fc86b8055624799d7842db5a5821e1`); no tracked file under `vendor/` changed. The reduced secret scan passed with 191 member-reviewed upstream dependency and build-artifact findings, none in real source.
+- **Caveats / not tested:** macOS 14, the Side tabs layout, a second display, release build packaging and publishing, and the daily app's own live use were not tested. The daily OpenCode service stayed at pid 48678 and URL 49374 throughout; the daily app process id changed 26309 -> 54055 during the window, not restarted by this work (no daily app or service command was ever run). Two script header comments now name `plans/rustycode-desktop-buddy.md` as the plan link, a filename only and not present in the repo; the feature doc's Source line drops the old plan filename.
+- **Review:** a fresh reviewer graded the plan fix-first; its six findings (builder `git mv` role conflict, optional live proof, one-sided contract test, harness behavioral validation, UPGRADING whole-file scope, final mechanical audit) were folded into the plan before the first build and are all addressed above.
+
+## D37: v0.1.14 ships token saving and the Buddy name (17 Dec 2026, requested by the user)
+
+- **What:** version 0.1.14 carries the token-saving figures and Hand off (D35) and the pet's new name, Buddy (D36). Settings saved under the old pet names are still read, so nothing changes for anyone who had the pet on.
+- **Tested:** the merged code (74a3ffc) passed typecheck and 73 unit tests, and a full release build from it was installed as the user's daily app on 17 Dec: Buddy came back in its saved spot, View > Buddy listed its five items, and the Context pane showed the cache figures and Hand off on a real session. Not tried: macOS 14, the Side tabs layout. The built-in self-test was not run for this release because it needs the daily app quit.
+
+## D38: explicit task delegation and optional automatic task routing (18 Dec 2026, requested by the user)
+
+- **What:**
+  - Added an OpenCode v2.4.4 Promise server plugin at `overlay/packages/delegation-plugin/` (`id: "rustycode.delegation"`) registering:
+    - `delegate_task` tool (`tool.transform`): validates parent session & depth limit, checks durable SQLite `ctx.storage` receipt by `(parentSessionID, clientRequestId)` before routing so retries replay the resolved target without re-routing, resolves target (`explicit` / `inherit` / `auto`), computes narrowed child `permissions` via a monotonic ceiling (re-asserting child agent and parent `deny` rules last so OpenCode's last-rule-wins policy cannot override them, and rejecting escalations), creates child with deterministic `ses_del_*` ID and `metadata.subagent`, and supports `mode: "async" | "wait"` (30s default, 45s hard cap; never cancels on timeout; 16 KB UTF-8 summary cap).
+    - `task_cancel` tool (`tool.transform`): verifies descendant relationship and recursively interrupts descendants in post-order.
+    - `subagent` `execute.before` hook: when routing mode is `auto` and `event.input.model` is omitted, routes via `async routeTask(...)` and writes `"providerID/modelID"` or `"providerID/modelID#variant"` preserving model variants.
+    - Static v1 rule-table router (`router.ts`) behind an `async routeTask(...)` seam for future hybrid classifier fallback.
+    - Plugin RPC (`rustycode.delegation`: `getConfig`, `setConfig`) backed by `ctx.storage` SQLite `kv` so the RustyCode UI syncs config live with no Rust/IPC changes.
+  - Added RustyCode `overlay/` UI seams:
+    - `overlay/packages/tauri-web/src/subagents/`: widened `Session` type to include `agent`, `model`, and `metadata.subagent`; added pure formatting helpers (`format.ts`) and compact `model.id` (+`#variant`) pill + `routingReason` tooltip on busy sidebar sub-agent rows.
+    - `overlay/packages/tauri-web/src/routing/`: collapsible "Task routing" section in the Context pane with 3-way mode toggle (`Auto | Inherit | Explicit`), default model/variant picker, and ordered rule editor; persists via Tauri `StorageItems`/`StorageUpdate` (with `localStorage` fallback) and syncs live with `rustycode.delegation` RPC. Mounted via one exact-once `taskRouting()` Vite patch in `overlay/packages/tauri-web/vite.config.ts`.
+- **Why:** enables explicit subagent delegation with permission ceilings, idempotent retries, recursive cancellation, and optional model/variant auto-routing without editing `vendor/` or disturbing the daily OpenCode service.
+- **Verified (18 Dec 2026):**
+  - `bash scripts/build-web.sh`: exit 0 (`built in 5.85s`, all exact-once Vite anchors matched).
+  - `bun test ./inventory/ ./overlay/`: exit 0 (99 pass, 0 fail across 11 files, including 17 new plugin unit tests for permissions/router/delegation/cancel/hook/RPC and 5 new overlay tests including two-sided contract parity).
+  - `bun run --cwd vendor/opencode/packages/tauri-web typecheck`: exit 0.
+  - `bun inventory/inventory.ts --check`: exit 0 (`inventory ok: 91 tags match upstream`).
+  - `cargo test --manifest-path src-tauri/Cargo.toml`: exit 0 (142 passed, 0 failed, 1 ignored).
+  - Isolated Buddy test app (`bash scripts/buddy-test-app.sh build | start | stop`, test service `http://127.0.0.1:47832` separate from daily `http://127.0.0.1:49374`): plugin hot-loaded from isolated `opencode.json` with `state: { status: "active" }`; live `OpenCode.make(...).rpc(DELEGATION_RPC_DEFINITION)` `getConfig`/`setConfig` round-tripped and persisted in `/private/tmp/rustycode-buddy-test/xdg/data/opencode/opencode.db` `kv` table; throwaway parent session ran `buddy:help` and child session persisted `model.variant`, `metadata.subagent`, and `permissions`; daily app (pid 60139) and daily service (pid 62079) were verified identical before and after.
+  - Visually verified by owner in the Buddy test app on 18 Dec 2026 (Context pane "Task routing" panel and sidebar subagent model pill + routing reason tooltip).
+  - Enabled in `~/.config/opencode/opencode.json` on 18 Dec 2026 per owner approval (daily app and OpenCode service were not restarted).
+- **Caveats / not tested:**
+  - Live end-to-end tool call invocation of `delegate_task` / `task_cancel` / `subagent` hook by a real LLM was not exercised (covered by unit tests; `buddy-fake-model` does not emit tool calls for `delegate_task`).
+
+## D39: v0.1.15 ships explicit task delegation and optional automatic task routing (18 Dec 2026, requested by the user)
+
+- **What:** version 0.1.15 ships the explicit task delegation server plugin (`delegate_task`, `task_cancel`, `subagent` `execute.before` hook, permission ceiling, idempotent SQLite receipts, static v1 rule router) and RustyCode overlay UI (Context pane "Task routing" panel and sidebar subagent model pill + routing reason tooltip) from D38, along with the token-saving and Buddy changes from v0.1.14 (D35–D37).
+- **Tested:** passes all five required checks (`scripts/build-web.sh`, `bun test ./inventory/ ./overlay/`, `bun run --cwd vendor/opencode/packages/tauri-web typecheck`, `bun inventory/inventory.ts --check`, `cargo test --manifest-path src-tauri/Cargo.toml`), isolated Buddy test app live plugin/RPC/session verification, and owner visual verification of the Context pane "Task routing" panel and sidebar subagent model pill in the Buddy test app. Lite and full macOS arm64 release zips built and checksummed with `scripts/build-release.sh` and `scripts/package.sh`. Not tested: macOS 14, Side tabs layout, live real-LLM invocation of `delegate_task`/`task_cancel`, and built-in `selftest.sh` (requires quitting the daily app).

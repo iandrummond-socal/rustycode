@@ -1,7 +1,7 @@
-//! Debug builds started with `RUSTYCODE_PET_TOGGLES=<n>` (1 to 1000) switch the pet's mode `n` times, about
+//! Debug builds started with `RUSTYCODE_BUDDY_TOGGLES=<n>` (1 to 1000) switch the Buddy's mode `n` times, about
 //! 15 seconds after launch, to show that turning it on and off leaves nothing behind (plan Task 4.1).
 //!
-//! It cycles Compact, Off, Pet, Off (starting with Off when the saved mode is on), so every step creates or
+//! It cycles Compact, Off, Buddy, Off (starting with Off when the saved mode is on), so every step creates or
 //! destroys the panel for real, with a short pause between so each step's main-thread work has run. Nothing
 //! is saved, and it ends in the saved mode. One line at the end gives the number of toggles, the app's
 //! window count (`NSApplication.windows`) before and after, and how many of the Off steps still had a timer
@@ -14,7 +14,7 @@ use objc2::MainThreadMarker;
 use objc2_app_kit::NSApplication;
 use tauri::{AppHandle, Manager};
 
-use super::{demo_running, saved_mode, set_mode, Mode, PetState};
+use super::{demo_running, saved_mode, set_mode, BuddyState, Mode};
 use crate::state::AppState;
 
 /// How long the app is left to settle before the first toggle.
@@ -24,7 +24,7 @@ const PAUSE: Duration = Duration::from_millis(250);
 /// The longest run the variable accepts.
 const MAX: u32 = 1000;
 /// The cycle; every other step is Off, so each step creates or destroys the panel.
-const CYCLE: [Mode; 4] = [Mode::Compact, Mode::Off, Mode::Pet, Mode::Off];
+const CYCLE: [Mode; 4] = [Mode::Compact, Mode::Off, Mode::Buddy, Mode::Off];
 
 /// The run length from the variable's text: a whole number from 1 to 1000, else `None`.
 pub fn parse(text: &str) -> Option<u32> {
@@ -40,21 +40,21 @@ pub fn sequence(saved: Mode, n: u32) -> Vec<Mode> {
 
 /// Starts the run when the environment asks for it. Called once from `setup`.
 pub fn start(app: &AppHandle) {
-    let Ok(raw) = std::env::var("RUSTYCODE_PET_TOGGLES") else { return };
+    let Ok(raw) = std::env::var("RUSTYCODE_BUDDY_TOGGLES") else { return };
     let Some(n) = parse(&raw) else {
-        log::warn!("pet toggles: RUSTYCODE_PET_TOGGLES must be a whole number from 1 to {MAX}; not running");
+        log::warn!("buddy toggles: RUSTYCODE_BUDDY_TOGGLES must be a whole number from 1 to {MAX}; not running");
         return;
     };
     if demo_running() {
-        log::warn!("pet toggles: the debug demo owns the panel; not running");
+        log::warn!("buddy toggles: the debug demo owns the panel; not running");
         return;
     }
-    log::info!("pet toggles: {n} toggles will start in {} s", SETTLE.as_secs());
+    log::info!("buddy toggles: {n} toggles will start in {} s", SETTLE.as_secs());
     let app = app.clone();
     // A plain thread: it only sleeps and waits, and every panel change still goes through `set_mode`.
-    let spawned = std::thread::Builder::new().name("pet-toggles".into()).spawn(move || run(&app, n));
+    let spawned = std::thread::Builder::new().name("buddy-toggles".into()).spawn(move || run(&app, n));
     if let Err(e) = spawned {
-        log::warn!("pet toggles: could not start: {e}");
+        log::warn!("buddy toggles: could not start: {e}");
     }
 }
 
@@ -62,7 +62,7 @@ fn run(app: &AppHandle, n: u32) {
     std::thread::sleep(SETTLE);
     let saved = saved_mode(&app.state::<AppState>().settings);
     let Some(before) = window_count(app) else {
-        log::warn!("pet toggles: could not count the app's windows; not running");
+        log::warn!("buddy toggles: could not count the app's windows; not running");
         return;
     };
     let (mut off_steps, mut off_with_timer) = (0u32, 0u32);
@@ -71,7 +71,7 @@ fn run(app: &AppHandle, n: u32) {
         std::thread::sleep(PAUSE);
         if mode == Mode::Off {
             off_steps += 1;
-            if app.state::<PetState>().timer_outstanding() {
+            if app.state::<BuddyState>().timer_outstanding() {
                 off_with_timer += 1;
             }
         }
@@ -80,9 +80,9 @@ fn run(app: &AppHandle, n: u32) {
     // Time for the last panel change and AppKit's release of any closed window.
     std::thread::sleep(Duration::from_secs(1));
     let after = window_count(app).map_or_else(|| "unknown".to_string(), |c| c.to_string());
-    let timer_now = app.state::<PetState>().timer_outstanding();
+    let timer_now = app.state::<BuddyState>().timer_outstanding();
     log::info!(
-        "pet toggles: done, {n} toggles, app windows before {before} after {after}, \
+        "buddy toggles: done, {n} toggles, app windows before {before} after {after}, \
          timer outstanding at Off: {off_with_timer} of {off_steps} Off steps, back in mode {} (timer outstanding now: {timer_now})",
         saved.as_str()
     );
@@ -115,7 +115,7 @@ mod tests {
 
     #[test]
     fn every_step_changes_whether_the_panel_exists() {
-        for saved in [Mode::Off, Mode::Compact, Mode::Pet] {
+        for saved in [Mode::Off, Mode::Compact, Mode::Buddy] {
             let steps = sequence(saved, 100);
             assert_eq!(steps.len(), 100);
             let mut on = saved != Mode::Off;
@@ -126,6 +126,6 @@ mod tests {
             }
         }
         assert_eq!(sequence(Mode::Off, 4), CYCLE.to_vec());
-        assert!(sequence(Mode::Pet, 6).contains(&Mode::Compact) && sequence(Mode::Pet, 6).contains(&Mode::Pet));
+        assert!(sequence(Mode::Buddy, 6).contains(&Mode::Compact) && sequence(Mode::Buddy, 6).contains(&Mode::Buddy));
     }
 }

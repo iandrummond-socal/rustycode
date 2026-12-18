@@ -44,7 +44,7 @@ It is disposable and rebuilt from the pin.
 5. **Run the tests.**
    `bun test inventory` and `cargo test --manifest-path src-tauri/Cargo.toml` (137 pass, 1 ignored today).
    Then `bun run --cwd vendor/opencode/packages/tauri-web typecheck`.
-   It checks our overlay code against the new OpenCode code, so it fails when a function or type we import from OpenCode changed shape (the desktop pet's feed relies on several; see below).
+   It checks our overlay code against the new OpenCode code, so it fails when a function or type we import from OpenCode changed shape (Buddy's feed relies on several; see below).
    The page build in step 6 does not catch that.
 6. **Build the web app.**
    `bash scripts/build-web.sh`.
@@ -62,23 +62,23 @@ It is disposable and rebuilt from the pin.
    Build and open a lite build (`bash scripts/build-release.sh lite`), then walk the list in `docs/COMPAT_REPORT.md` quickly: launch, a session end to end, the terminal, the Context pane (the usage block too), the sidebar, a window drag, an external link.
 10. **Ship it** the usual way: bump the version in `src-tauri/tauri.conf.json` and line 3 of `src-tauri/Cargo.toml`, add a `docs/DECISIONS.md` entry, then `bash scripts/build-release.sh lite`, `bash scripts/package.sh`, the same two for the full build, and publish.
 
-## What the desktop pet relies on
+## What Buddy relies on
 
-The desktop pet's feed (`overlay/packages/tauri-web/src/pet/index.ts`) runs inside OpenCode's page and uses OpenCode's own code rather than copies of it.
+Buddy's feed (`overlay/packages/tauri-web/src/buddy/index.ts`) runs inside OpenCode's page and uses OpenCode's own code rather than copies of it.
 After an upgrade, check these still exist and mean the same thing:
 
-- **The anchor.** The `petFeed` plugin in `vite.config.ts` puts `<PetFeed />` in `MainShell` (`packages/app/src/shell/shell.tsx`), on the line before `<Titlebar verticalTabs={verticalTabs() ? { mount: state.tabsMount } : undefined} />`.
+- **The anchor.** The `buddyFeed` plugin in `vite.config.ts` puts `<BuddyFeed />` in `MainShell` (`packages/app/src/shell/shell.tsx`), on the line before `<Titlebar verticalTabs={verticalTabs() ? { mount: state.tabsMount } : undefined} />`.
   If that line moved or changed, step 6 throws; put the feed back somewhere that stays mounted across routes and sits inside every provider `createSessionInbox` needs.
 - **`createSessionInbox`** (`packages/app/src/shell/titlebar/inbox-model.ts`) and its `entries`, `loading`, `selected` and `byKey`, plus `inboxArchived` and the six `InboxStatus` values.
-  The feed maps those six to its four states in `src/pet/rules.ts` (`UpstreamStatus`, `petState`); a new status fails the typecheck and needs a rule there and a test.
-- **`openNotificationSession`** (`packages/app/src/shell/notifications/notification.tsx`), which a pet click uses to open a session in any sidebar layout.
+  The feed maps those six to its four states in `src/buddy/rules.ts` (`UpstreamStatus`, `buddyState`); a new status fails the typecheck and needs a rule there and a test.
+- **`openNotificationSession`** (`packages/app/src/shell/notifications/notification.tsx`), which a Buddy click uses to open a session in any sidebar layout.
 - **The `session.execution.*` events** (`started`, `succeeded`, `failed`, `interrupted`, the last with its `reason`), read through each server's `data.on`, plus `session.archived`, `session.deleted` and `server.connected`.
-  The hop and the droop come only from these events; if they stop firing, the pet never hops or droops, and no test fails.
+  The hop and the droop come only from these events; if they stop firing, Buddy never hops or droops, and no test fails.
 - **The server and session plumbing:** `useServers().visible`, `useGlobal().serverCtx`, `useTabs`, `sdk.connection.status()`, `sdk.api.session.active()`, and `data.session.get`, `sync` and `missing`.
 
 Step 5's typecheck catches a changed name or signature in any of these.
 It cannot catch a change in meaning, such as an event that still exists but fires at a different moment.
-For that, after an upgrade, run the pet's live check in `.claude/skills/verify-rustycode/features/desktop-pet.md` in the pet test app.
+For that, after an upgrade, run Buddy's live check in `.claude/skills/verify-rustycode/features/buddy.md` in the Buddy test app.
 
 ## If it goes wrong
 
